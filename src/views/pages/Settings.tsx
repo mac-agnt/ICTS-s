@@ -315,7 +315,7 @@ function IntegrationsPanel({ m, fixes, setFix, record, onReconnected }: {
                 </p>
                 <p className="ad-int-blurb">{it.blurb}</p>
                 <div className="ad-int-tags">
-                  {it.auth && it.auth !== "—" && <Chip>{it.auth}</Chip>}
+                  {it.auth && it.auth !== "-" && <Chip>{it.auth}</Chip>}
                   {list(it.scopes).map((sc) => (
                     <Chip key={sc.label}>{sc.label}</Chip>
                   ))}
@@ -326,7 +326,7 @@ function IntegrationsPanel({ m, fixes, setFix, record, onReconnected }: {
                   {working && <span className="ad-spin" aria-hidden="true" />}
                   {working ? (tone === "bad" ? "Reconnecting" : tone === "neutral" ? "Connecting" : "Syncing") : action}
                 </Btn>
-                <span>{fix?.connected && tone === "ok" && it.usage === "—" ? "Ready to use" : it.usage}</span>
+                <span>{fix?.connected && tone === "ok" && it.usage === "-" ? "Ready to use" : it.usage}</span>
               </div>
             </Card>
           );

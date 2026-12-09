@@ -9,8 +9,8 @@ import { PLACES, SITES } from "../../../../components/geo";
 
 const DAY = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const WORK = ["Boiler service", "Heat pump install", "Pre-install survey", "Radiator swap", "Commissioning", "Leak repair"];
-const CLIENTS = ["Casey Builders", "Dunne & Sons", "Fitzgerald Heating", "Riverside Developments", "Ó Riain, Glanmire", "Kelleher, Cobh", "Murphy, Douglas", "Walsh, Blarney"];
+const WORK = ["Site patrol", "Access control", "Gate cover", "Handover", "Key holding", "Alarm response"];
+const CLIENTS = ["DC-01", "DC-02", "DC-03", "DC-05", "FS-01", "CO-01", "PH-01", "AV-02"];
 // Where the yards and this week's sites really are: GEO in data.js, re-skinned per client.
 const HOME: [number, number] = [51.9, -8.47];
 
@@ -55,8 +55,8 @@ export default function Operations({ a, color, grid, openDrawer }: AreaProps) {
       });
     });
     const open: Job[] = [
-      { id: "u-1", lane: "Unassigned", day: Math.min(4, dow + 1), start: 9, dur: 2, title: "Site visit", client: "Ballincollig depot", loc: locOf("Ballincollig"), locColor: locColor(locOf("Ballincollig")) },
-      { id: "u-2", lane: "Unassigned", day: Math.min(4, dow + 2), start: 14, dur: 1.5, title: "Pre-install survey", client: "Ó Riain, Glanmire", loc: locOf("Head"), locColor: locColor(locOf("Head")) },
+      { id: "u-1", lane: "Unassigned", day: Math.min(4, dow + 1), start: 9, dur: 2, title: "Night post", client: "DC-05", loc: locOf("Head"), locColor: locColor(locOf("Head")) },
+      { id: "u-2", lane: "Unassigned", day: Math.min(4, dow + 2), start: 14, dur: 1.5, title: "Site induction", client: "AV-03", loc: locOf("Head"), locColor: locColor(locOf("Head")) },
     ];
     return { baseJobs: jobs.concat(open), lanes0: crew.map((r) => r[0]) };
   }, [a]); // crew, locs and dow all derive from a and today

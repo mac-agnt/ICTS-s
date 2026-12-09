@@ -18,7 +18,7 @@ const toneOfDot = (d: unknown): Tone => (/--ok/.test(String(d)) ? "ok" : /--warn
 const ago = (age: string) => (/^\d+\s*(m|h|d|min|mins|hours?|days?)$/i.test(age.trim()) ? `${age} ago` : age);
 
 /* Pull the money out of the request so it can sit on the right, big and tabular.
-   "Purchase order PO-4471 — €14,280" → name "Purchase order PO-4471", amount "€14,280".
+   "Purchase order PO-4471, €14,280" → name "Purchase order PO-4471", amount "€14,280".
    A limit change carries its amounts in the subject: "€10,000 → €18,000 · raised by …". */
 function readRequest(a: any) {
   const title = String(a?.title ?? "");

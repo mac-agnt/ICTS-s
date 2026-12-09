@@ -105,7 +105,7 @@ function Rows({ cols, rows, source }: { cols: string[]; rows: { cells: Cell[] }[
     const vals = rows.map((r) => String(r.cells[ci]?.v ?? ""));
     if (ci > 0 && STATUS_COL.test(c)) return "status";
     if (WHO_COL.test(c)) return "who";
-    if (ci > 0 && vals.every((x) => NUM.test(x) || x === "—")) return "num";
+    if (ci > 0 && vals.every((x) => NUM.test(x) || x === "-")) return "num";
     return ci === 0 ? "name" : "text";
   });
   // The first column of amounts gets a bar under each figure, so the biggest reads at a glance.

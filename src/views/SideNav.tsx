@@ -108,7 +108,7 @@ export default function SideNav({ side, open, create, onSearch }: { side: Side; 
   const placed = useRef(false);
   const [groups, setGroups] = useState<Record<string, boolean>>({});
   const [pins, setPins] = useStored<string[]>("pulse.rail.pins", []);
-  const [folds, setFolds] = useStored<Record<string, boolean>>("pulse.rail.folds", {});
+  const [folds, setFolds] = useStored<Record<string, boolean>>("icts.rail.folds", { dashboards: true, workspace: true });
   // The list scrolls inside the rail. Whichever end has more to show gets a fade.
   const topEdge = useRef<HTMLSpanElement>(null);
   const endEdge = useRef<HTMLSpanElement>(null);

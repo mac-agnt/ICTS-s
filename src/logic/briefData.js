@@ -1,54 +1,54 @@
-/* Seed data for Home › Brief, the owner's morning brief. Re-skin per client like data.js.
+/* Seed data for Briefing, the Director of Operations' morning brief. Re-skin per client like data.js.
    The shape is fixed (CLAUDE.md, "Brief"): change the words, never the sections.
 
    Text tokens keep the demo reading as this morning, whatever day it is opened:
      {today}   this weekday, e.g. "Tuesday"
      {in:N}    the weekday N days from today, e.g. {in:2} on a Tuesday is "Thursday"
      {owner}   the owner's first name (the Home greeting name)
-   Sources are keys of BRIEF_SOURCES. Every line names one. */
+   Sources are keys of BRIEF_SOURCES. Every line names one. Figures follow the week 50 seed
+   in src/icts/seed.ts. Every integration here is simulated. */
 
 /* Every tool the brief read this morning and when it last synced. A source may carry `failed`,
    the reason it did not come through; the demo has none, so the rail reads "Every tool came through". */
 export const BRIEF_SOURCES = {
-  gmail:    {name:"Gmail", abbr:"GM", tint:"#f07a9d", synced:"06:59"},
-  whatsapp: {name:"WhatsApp", abbr:"WA", tint:"#5fe0a8", synced:"06:52"},
-  phone:    {name:"Phone line", abbr:"PH", tint:"#e6c78a", synced:"06:30"},
-  sage:     {name:"Sage", abbr:"SG", tint:"#6ad0f0", synced:"06:58"},
-  hubspot:  {name:"HubSpot", abbr:"HS", tint:"#f0994b", synced:"06:54"},
-  google:   {name:"Google reviews", abbr:"GO", tint:"#9fb4ff", synced:"06:40"},
-  calendar: {name:"Calendar", abbr:"CA", tint:"#c8b4f0", synced:"07:00"},
-  pulse:    {name:"Pulse", abbr:"PL", tint:"var(--accent)", synced:"07:00"},
-  xero:     {name:"Xero", abbr:"XR", tint:"#8fa6ff", synced:"06:56"}
+  planet:     {name:"Planet (simulated)", abbr:"PN", tint:"#6ad0f0", synced:"07:45"},
+  idcard:     {name:"ID card system (simulated)", abbr:"ID", tint:"#5fe0a8", synced:"07:30"},
+  excel:      {name:"Excel timesheets (simulated)", abbr:"XL", tint:"#7fd8a4", synced:"07:40"},
+  m365:       {name:"Microsoft 365 (simulated)", abbr:"MS", tint:"#8fa6ff", synced:"07:52"},
+  articulate: {name:"Articulate 360 (simulated)", abbr:"A3", tint:"#e6c78a", synced:"Mon 06:00"},
+  calendar:   {name:"Calendar", abbr:"CA", tint:"#c8b4f0", synced:"07:00"},
+  pulse:      {name:"Pulse", abbr:"PL", tint:"var(--accent)", synced:"07:00"}
 };
 
 export const BRIEF = {
   compiledAt: "07:00",
-  readMins: 6,
+  readMins: 5,
   /* calm | watch | act: the chip beside the date */
   status: "watch",
-  headline: "Two things need you before lunch: the Munster order and the Ballincollig lease.",
+  headline: "DC-05 needs cover by 19:00, Seán Murphy's overtime is waiting on you, and Conor Dunne's Saturday shift needs a review.",
 
   /* Needs you: at most three, the decisions only the owner can make.
      kind: decision | deadline | overdue | risk.
      Actions: done = mark handled with that label, ask = put the question to Helios on Home,
-     open = an Approvals id whose work viewer opens.
+     open = an Approvals id whose work viewer opens, or "go:Page:key=value" for an ICTS workspace.
      sync ties an item to the rest of Pulse: inbox = an ITEMS key, approval = an Approvals id.
-     joined: one fact per tool about the same record. Make one item do this: it is the line that sells. */
+     joined: one fact per tool about the same record. */
   needs: [
-    {id:"po", kind:"decision", title:"Approve PO-4471, €14,280 to Munster Plumbing",
-     why:"€4,280 over your sign-off, so it came to you. Both lines feed {in:2}'s jobs at June prices.",
-     sources:["pulse","sage","gmail"],
-     primary:{label:"Approve", done:"Approved"}, secondary:{label:"View order", open:"a1"},
-     sync:{inbox:"po", approval:"a1"}},
-    {id:"lease", kind:"deadline", title:"Ballincollig lease: renew or walk",
-     why:"Notice closes {in:2}. The depot brings in 38% of counter revenue, and rent is 4.1% of that. The landlord emailed new terms last night.",
-     sources:["pulse","sage","gmail"],
-     primary:{label:"Prep me", ask:"Should we renew the Ballincollig lease?"}, secondary:{label:"Not today", done:"Moved to {in:1}"},
-     sync:{inbox:"task"}},
-    {id:"dunne", kind:"overdue", title:"Dunne & Sons: send the instalment offer",
-     joined:[["sage","Owes €28,410, now 74 days late"], ["pulse","Still ordering every week at the counter"],
-             ["gmail","Two reminders unanswered"], ["phone","Liam rang at 18:42 asking to spread it out"]],
-     primary:{label:"Send offer", done:"Offer sent"}, secondary:{label:"Ask", ask:"What changed on Dunne & Sons?"}}
+    {id:"cover", kind:"deadline", title:"Cover DC-05 tonight: Joe Bloggs is the best fit",
+     why:"Michael Tierney is on certified sick leave to Friday. Joe is available, has 0 h this week and holds every DC-05 requirement. Nothing is assigned until a person confirms it.",
+     sources:["pulse","m365"],
+     primary:{label:"Review cover", open:"go:Rostering:shiftId=sh-dc-05-2n2"}, secondary:{label:"Ask", ask:"Who can cover DC-05 Wednesday night?"},
+     sync:{inbox:"cover"}},
+    {id:"payq", kind:"decision", title:"Approve Seán Murphy's overtime, FS-01 on Monday",
+     joined:[["idcard","Clocked in 06:57 and out at 21:05"], ["excel","Supervisor's timesheet: 14 h, signed, late relief"],
+             ["planet","Holds 11.5 h for the shift"], ["m365","Seán emailed HR asking why"]],
+     primary:{label:"Approve", done:"Approved"}, secondary:{label:"See the evidence", open:"a1"},
+     sync:{inbox:"payq", approval:"a1"}},
+    {id:"avsec", kind:"risk", title:"Review Conor Dunne's Saturday shift at AV-03",
+     why:"His aviation security training lapsed on 30 November. The shift is flagged, not changed, and a renewal task is with Declan.",
+     sources:["articulate","pulse"],
+     primary:{label:"Open in Training", open:"go:Training:personId=p1013&qualId=avsec"}, secondary:{label:"Ask", ask:"Who needs a training review this week?"},
+     sync:{inbox:"avsec"}}
   ],
 
   /* Everything else that happened, one area each, always in this order:
@@ -61,168 +61,133 @@ export const BRIEF = {
      otherwise initials + tint, otherwise the source's own badge.
      tone: ok | warn | bad | accent | neutral */
   areas: [
-    {id:"inbox", title:"Inbox", tab:"Inbox", sources:["gmail"],
-     summary:"63 emails since 6pm. Six are worth your time and two need a reply today. Pulse filed the rest.",
-     footer:"57 others filed: 31 newsletters and promotions, 14 supplier updates and 12 internal threads.",
+    {id:"inbox", title:"HR inbox", tab:"Inbox", sources:["m365"],
+     summary:"Four emails to HR since yesterday evening. One is a pay query linked to this morning's overtime; the HR Administration Agent drafted every reply and sent none.",
+     footer:"Every draft waits for Sinéad to edit and send. Nothing goes out on its own.",
      items:[
-       {id:"e-hegarty", who:"Brian Hegarty", org:"Hegarty Property", person:"brian", at:"21:12", tag:["Needs reply","warn"],
-        title:"Ballincollig lease: renewal terms",
-        text:"Offers two more years at the same rent if you sign before the notice closes on {in:2}, and wants a call this week to agree it.",
-        note:"This is the lease decision at the top. Pulse put the new terms on the lease record.",
-        action:{label:"Draft reply", done:"Reply drafted"}, source:"gmail"},
-       {id:"e-casey", who:"Dermot Casey", org:"Casey Builders", person:"dermot", at:"19:46", tag:["Needs reply","warn"],
-        title:"Can {in:2}'s delivery move a day?",
-        text:"Phase two isn't ready for the copper, so he is asking to take {in:2}'s delivery at 8am the next morning instead.",
-        note:"Pulse checked the board: Van 02 has room that morning. A yes is drafted.",
-        action:{label:"Send yes", done:"Yes sent"}, source:"gmail"},
-       {id:"e-oriain", who:"Paul Ó Riain", org:"Ó Riain, Glanmire", initials:"PR", tint:"#a8e0c0", at:"18:40", tag:["Complaint","bad"],
-        title:"New boiler is knocking",
-        text:"The boiler Séamus swapped two weeks ago knocks when the heating comes on. He'd like someone out before the weekend.",
-        note:"Second callback on this site this quarter. Séamus is free {in:2} morning.",
-        action:{label:"Book Séamus", done:"Séamus booked"}, source:"gmail"},
-       {id:"e-fitz", who:"Máire Fitzgerald", org:"Fitzgerald Heating", initials:"MF", tint:"#e6c78a", at:"18:22", tag:["Decide","warn"],
-        title:"Credit limit for a school contract",
-        text:"Wants their limit raised from €10,000 to €15,000 to take on a school heating job in Midleton.",
-        note:"They are 63 days on €9,240 right now. Credit Control would wait until that clears.",
-        action:{label:"Ask Pulse", ask:"Should we raise Fitzgerald Heating's credit limit?"}, source:"gmail"},
-       {id:"e-munster", who:"Cathal Moore", org:"Munster Plumbing", initials:"CM", tint:"#c8b4f0", at:"18:05", tag:["FYI","neutral"],
-        title:"PO-4471 pricing confirmed",
-        text:"Confirms the June prices hold to the end of the month and the order ships the day you approve it.",
-        note:"That is the order waiting at the top of this brief.",
-        action:{label:"View order", open:"a1"}, source:"gmail"},
-       {id:"e-revenue", who:"Revenue", org:"revenue.ie", initials:"RV", tint:"#9fd6f0", at:"06:12", tag:["FYI","neutral"],
-        title:"VAT return received",
-        text:"The return Aoife filed on Friday is processed. Nothing more to pay.", source:"gmail"}
+       {id:"e-sean", who:"Seán Murphy", org:"FS-01", initials:"SM", tint:"#e6c78a", at:"07:45", tag:["Pay query","warn"],
+        title:"Monday hours on my pay preview",
+        text:"His preview shows 11.5 hours for Monday, but he stayed until 9pm because his relief was late.",
+        note:"Logged as HR-2026-0418 for Sinéad and linked to the shift. The reply is drafted and waits on the overtime decision.",
+        action:{label:"Open the case", open:"go:HR:caseId=c418"}, source:"m365"},
+       {id:"e-aishling", who:"Aishling Quinn", org:"DC-01", initials:"AQ", tint:"#a8e0c0", at:"Yesterday", tag:["Letter","neutral"],
+        title:"Employment confirmation for a mortgage",
+        text:"Asks for a letter confirming her role, start date and contracted hours.",
+        note:"Letter drafted from her record. Sinéad approves and sends it.", source:"m365"},
+       {id:"e-grainne", who:"Gráinne O'Neill", org:"PH-01", initials:"GO", tint:"#c8b4f0", at:"Yesterday", tag:["Training","neutral"],
+        title:"First aid refresher dates",
+        text:"Asks which dates suit for her refresher before her certificate expires on 18 December.",
+        note:"A two-day booking for {in:5} and {in:6} is in Approvals.",
+        action:{label:"See the booking", open:"a4"}, source:"m365"},
+       {id:"e-michael", who:"Michael Tierney", org:"DC-05", initials:"MT", tint:"#9fd6f0", at:"06:30", tag:["Absence","neutral"],
+        title:"Sick leave certificate",
+        text:"Certificate covers Wednesday to Friday. Filed on his record as HR-2026-0412.",
+        note:"Ciara opened his DC-05 night shift at 06:41.", source:"m365"}
      ]},
 
-    {id:"messages", title:"Messages and calls", tab:"Messages", sources:["whatsapp","phone"],
-     summary:"A voicemail and three WhatsApps since you left. Liam Dunne wants to talk about paying in instalments.",
+    {id:"messages", title:"Supervisors and sites", tab:"Supervisors", sources:["m365"],
+     summary:"A supervisor confirmation came back and one client asked for an extra post. Nothing is waiting on a supervisor except Tomasz Nowak's clock-out.",
      items:[
-       {id:"c-dunne", who:"Liam Dunne", org:"Dunne & Sons", initials:"LD", tint:"#e2a08c", at:"18:42", tag:["Voicemail","accent"],
-        title:"Voicemail, 48 seconds",
-        text:"“Martin, it's Liam. I know we're behind. Can we talk about spreading it over a couple of months? Ring me back.”",
-        note:"Fits the instalment offer at the top. Send it first, then call him.",
-        action:{label:"Call back", done:"Called back"}, source:"phone"},
-       {id:"c-mckenna", who:"Ger McKenna", org:"McKenna Transport", initials:"GM", tint:"#9fd6f0", at:"20:31", tag:["Needs reply","warn"],
-        title:"Asking for 30-day terms",
-        text:"Got the quote for the fleet depot fit-out and asks whether you can do 30-day terms on it.",
-        note:"New account. Credit Control suggests 14 days until the first two invoices are paid.",
-        action:{label:"Draft reply", done:"Reply drafted"}, source:"whatsapp"},
-       {id:"c-tom", who:"Tom Walsh", org:"Yard group", person:"tom", at:"22:14", tag:["FYI","neutral"],
-        title:"Van 04 is off until {in:3}",
-        text:"The garage is waiting on a part. He has doubled up Séamus and Kev on the Glanmire run so nothing drops.",
-        note:"Seven of the eleven late jobs are on Van 04's routes.", source:"whatsapp"},
-       {id:"c-niamh", who:"Niamh Cronin", org:"Counter group", person:"niamh", at:"06:51", tag:["FYI","neutral"],
-        title:"Two credit calls passed to Aoife",
-        text:"Two trade customers asked for more credit at the counter yesterday. The counter assistant won't make that call, so she handed them up.",
-        source:"whatsapp"}
+       {id:"c-av01", who:"AV-01 supervisor", initials:"A1", tint:"#9fd6f0", at:"Tue 08:06", tag:["Confirmed","ok"],
+        title:"Aoife Brennan was on post Monday night",
+        text:"Aoife forgot her badge. She signed the control room sheet at 18:57 and was on post all night.",
+        note:"The fix is ready in Attendance: a manual clock-in beside the original record.", source:"m365"},
+       {id:"c-dc02", who:"DC-02 client contact", initials:"D2", tint:"#c8b4f0", at:"Yesterday", tag:["Ad hoc","accent"],
+        title:"One extra officer on Thursday night",
+        text:"The client asked for an additional post from 19:00 to 07:00 on {in:1}.",
+        note:"Roster Assistant proposes Fiona Byrne. It is in Approvals.",
+        action:{label:"See the proposal", open:"a2"}, source:"m365"},
+       {id:"c-dc03", who:"DC-03 supervisor", initials:"D3", tint:"#e2a08c", at:"Not yet", tag:["To ask","warn"],
+        title:"When was Tomasz Nowak relieved on Tuesday?",
+        text:"He clocked in at 06:54 and no clock-out followed. A message to the supervisor is drafted, not sent.",
+        action:{label:"Open in Attendance", open:"go:Attendance:shiftId=sh-dc-03-1d0"}, sync:{inbox:"clock"}, source:"m365"}
      ]},
 
-    {id:"money", title:"Money", tab:"Money", sources:["sage","xero"],
-     summary:"€7,300 came in overnight from two customers and 148 invoices posted to Xero. Debt over 60 days is up, and nearly all of it is Dunne & Sons.",
+    {id:"money", title:"Payroll", tab:"Payroll", sources:["planet","excel","idcard"],
+     summary:"Week 50 is 94% ready: 162 of 172 lines agree across roster, clocks, timesheet and Planet. Ten are held back with exceptions. Nothing here runs payroll.",
      numbers:[
-       {label:"Cash collected", value:"€368k", delta:"+4%", tone:"up", note:"on a normal month", source:"sage",
-        spark:[.5,.56,.5,.62,.58,.68,.66,.74,.8]},
-       {label:"Overdue debt", value:"€41.2k", delta:"+€8.4k", tone:"down", note:"nearly all Dunne & Sons", source:"sage",
-        spark:[.3,.34,.4,.38,.46,.5,.6,.7,.84]}
+       {label:"Lines verified", value:"162 of 172", delta:"94%", tone:"up", note:"all four sources agree", source:"planet",
+        spark:[.5,.56,.6,.66,.7,.74,.8,.86,.94]},
+       {label:"Planet corrections", value:"3", delta:"for Niall", tone:"down", note:"hours or rate differ", source:"planet",
+        spark:[.4,.5,.6,.5,.44,.4,.36,.3,.3]}
      ],
      items:[
-       {id:"m-casey", who:"Casey Builders", at:"23:10", tag:["Paid","ok"],
-        title:"Paid €6,120 against INV-10388",
-        text:"Matched to the invoice and cleared. They pay in 12 days on average now, the best on the ledger.", source:"sage"},
-       {id:"m-glanmire", who:"Glanmire Mechanical", at:"06:30", tag:["Paid","ok"],
-        title:"Paid €1,180, on time",
-        text:"Their account is clear again.", source:"sage"},
-       {id:"m-riverside", who:"Riverside Developments", at:"Yesterday", tag:["Chased","neutral"],
-        title:"€3,560 is now 61 days old",
-        text:"Credit Control sent the second reminder yesterday. They accepted a new quote last night, so a friendly call should do it.",
-        action:{label:"Who owes us", ask:"Who owes us money?"}, source:"sage"},
-       {id:"m-xero", who:"Xero", at:"02:14", tag:["Posted","ok"],
-        title:"148 invoices posted overnight",
-        text:"Every invoice raised yesterday is in Xero, and the ledger matches Pulse line for line.",
-        note:"Ops Watchdog renewed the connection at 02:14, before its token lapsed. Nothing queued.",
-        source:"xero"}
+       {id:"m-batch", who:"PB-2026-50", at:"07:48", tag:["In preparation","neutral"],
+        title:"Week 50 batch, pay date Friday 18 December",
+        text:"Niall submits the verified lines at Thursday's cut-off. Final approval is you or Eoin.",
+        action:{label:"Payroll readiness", ask:"Show payroll readiness"}, source:"planet"},
+       {id:"m-planet", who:"Planet", at:"07:45", tag:["To correct","warn"],
+        title:"Three Planet records differ",
+        text:"Seán Murphy and Niamh Kelly have the wrong hours, and the AV-02 rate is €16.50 instead of €17.50 for Lukas Schmidt.",
+        note:"Listed for Niall to correct in Planet. Pulse never writes to it.",
+        action:{label:"See the list", open:"a5"}, source:"planet"},
+       {id:"m-sheets", who:"Site timesheets", at:"07:40", tag:["12 of 13","ok"],
+        title:"Tuesday's workbooks are in",
+        text:"Twelve sites uploaded on time. AV-03 usually lands by 10:00.", source:"excel"}
      ]},
 
-    {id:"customers", title:"Customers and sales", tab:"Customers", sources:["hubspot","google","pulse"],
-     summary:"Best month for enquiries this year. A new fleet customer came in overnight, one quote was won and one is about to lapse.",
+    {id:"customers", title:"Sites", tab:"Sites", sources:["pulse"],
+     summary:"All 13 sites are running. Two have something open this week: DC-05 tonight and the DC-02 ad hoc post on {in:1}.",
      numbers:[
-       {label:"Enquiries", value:"184", delta:"Best this year", tone:"up", note:"mostly referrals", source:"hubspot",
-        spark:[.3,.4,.36,.5,.46,.6,.58,.7,.86]},
-       {label:"Quotes won", value:"41%", delta:"−3pt", tone:"down", note:"bigger quotes are slower to close", source:"hubspot",
-        spark:[.7,.66,.7,.6,.62,.55,.58,.5,.48]}
+       {label:"Sites fully covered", value:"9 of 13", delta:"this week", tone:"up", note:"every shift staffed", source:"pulse",
+        spark:[.6,.62,.6,.66,.7,.68,.7,.72,.7]}
      ],
      items:[
-       {id:"s-mckenna", who:"McKenna Transport", at:"20:02", tag:["New lead","accent"],
-        title:"Fleet depot fit-out, Little Island",
-        text:"Web enquiry for heating and plumbing in a new 14-van depot. Sales Agent scored it 82 out of 100 and replied within four minutes.",
-        note:"Their WhatsApp about terms is under Messages.",
-        action:{label:"Book a call", done:"Call booked"}, source:"hubspot"},
-       {id:"s-riverside", who:"Riverside Developments", at:"21:30", tag:["Won","ok"],
-        title:"Accepted the block C quote, €18,240",
-        text:"Tom's quote went out on Monday and was accepted by email last night. Pulse opened the job and booked the survey.", source:"hubspot"},
-       {id:"s-kelleher", who:"Kelleher, Cobh", at:"Ends {in:2}", tag:["Expiring","warn"],
-        title:"Bathroom refit quote, €4,950",
-        text:"Two follow-ups and no reply. The quote lapses on {in:2} and the prices go with it.",
-        note:"A short note from you lands better than a third reminder.",
-        action:{label:"Send nudge", done:"Nudge sent"}, source:"hubspot"},
-       {id:"s-casey", who:"Casey Builders", at:"21:41", tag:["Signed","ok"],
-        title:"Phase two variation signed, €2,400",
-        text:"Dermot signed the variation for the extra radiators in Pulse. It is filed against the job and the framework.", source:"pulse"},
-       {id:"s-review", who:"Siobhán K.", at:"20:47", tag:["5 stars","ok"],
-        title:"New Google review",
-        text:"“Séamus was in and out in an hour and left the place spotless. Will be using Kilbride again.”",
-        action:{label:"Reply", done:"Reply posted"}, source:"google"}
+       {id:"s-dc05", who:"DC-05", at:"19:00", tag:["Open","warn"],
+        title:"Wednesday night is open",
+        text:"Sick leave cover. Joe Bloggs proposed.",
+        action:{label:"Review cover", open:"go:Rostering:shiftId=sh-dc-05-2n2"}, source:"pulse"},
+       {id:"s-av03", who:"AV-03", at:"{in:3}", tag:["Review","warn"],
+        title:"Saturday day shift flagged",
+        text:"Conor Dunne's aviation security evidence lapsed on 30 November.", source:"pulse"},
+       {id:"s-ph02", who:"PH-02", at:"{in:3}", tag:["Open","neutral"],
+        title:"Saturday day shift open",
+        text:"The rostered officer moved to the day pattern at PH-01. Cover is not urgent yet.", source:"pulse"}
      ]},
 
-    {id:"operations", title:"Jobs and operations", tab:"Jobs", sources:["pulse","calendar"],
-     summary:"Eleven jobs are late, mostly on Van 04's routes. Today's board is covered, with no slack if anyone calls in sick.",
+    {id:"operations", title:"Coverage and attendance", tab:"Coverage", sources:["pulse","idcard"],
+     summary:"Week 50 is 99.2% covered, 619 of 624 shifts. Monday and Tuesday matched cleanly apart from 10 exceptions, each explained with its evidence.",
      numbers:[
-       {label:"Late jobs", value:"11", delta:"7 at Ballincollig", tone:"down", note:"since Van 04 went off the road", source:"pulse",
-        spark:[.3,.36,.3,.44,.4,.5,.56,.7,.85]},
-       {label:"Jobs completed", value:"126", delta:"+4", tone:"up", note:"last 30 days", source:"pulse",
-        spark:[.5,.6,.5,.66,.6,.7,.66,.76,.84]}
+       {label:"Coverage", value:"99.2%", delta:"619 of 624", tone:"up", note:"5 shifts open", source:"pulse",
+        spark:[.6,.62,.66,.64,.7,.72,.7,.76,.8]},
+       {label:"Attendance exceptions", value:"10", delta:"−6 on week 49", tone:"up", note:"Monday and Tuesday", source:"idcard",
+        spark:[.8,.76,.7,.72,.66,.6,.56,.5,.46]}
      ],
      items:[
-       {id:"o-board", who:"Today's board", at:"07:00", tag:["9 jobs","neutral"],
-        title:"Nine jobs, two crews doubled",
-        text:"With Van 04 off the road, Tom has paired crews on the Glanmire and Douglas runs. Everything is covered.", source:"pulse"},
-       {id:"o-visit", who:"Depot check", at:"{in:2} 09:00", tag:["Assigned","ok"],
-        title:"Séamus has {in:2}'s depot check",
-        text:"Visit Scout assigned him overnight. He is the only installer free that morning.",
-        action:{label:"Confirm", done:"Confirmed"}, sync:{inbox:"visit"}, source:"pulse"},
-       {id:"o-stock", who:"Stock Watch", at:"06:45", tag:["Low stock","warn"],
-        title:"Two lines below reorder point",
-        text:"22mm copper tube and compression elbows run short before {in:2}'s jobs.",
-        note:"PO-4471 covers both the moment you approve it.",
-        action:{label:"View order", open:"a1"}, source:"pulse"},
-       {id:"o-cert", who:"Certificates", at:"Yesterday", tag:["Booked","ok"],
-        title:"Séamus's gas safe renewal is booked",
-        text:"His registration runs to 14 November. The sixty-day reminder went out and the renewal is in the diary this week.",
-        source:"pulse"}
+       {id:"o-clocks", who:"ID card clocks", at:"07:30", tag:["168 matched","ok"],
+        title:"Tuesday's swipes imported",
+        text:"168 shifts match the roster. The 10 exceptions are listed in Attendance with a proposed fix each.",
+        action:{label:"Show exceptions", ask:"Show attendance exceptions"}, source:"idcard"},
+       {id:"o-roster", who:"Ciara Doyle", person:"ciara", at:"06:41", tag:["Amended","neutral"],
+        title:"DC-05 Wednesday night opened",
+        text:"Michael Tierney removed on certified sick leave. The amendment is kept on the shift.", source:"pulse"},
+       {id:"o-training", who:"Training", at:"07:15", tag:["14 flagged","warn"],
+        title:"99.8% of training is current",
+        text:"Fourteen officers have something expiring or missing. One of them is rostered on a shift that needs a review.",
+        note:"Gráinne O'Neill's first aid expires on 18 December; her refresher is in Approvals.", source:"articulate"}
      ]}
   ],
 
   /* who = a person key in calendarData.js (CAL_PEOPLE). state: in | free | out | stretched */
   team: {
-    summary: "12 of 14 in. Timesheets: 9 of 12 filed.",
+    summary: "HQ is in. Eoin is out of the office today.",
     people: [
-      {who:"tom", state:"stretched", note:"Running the yard two vans down."},
-      {who:"seamus", state:"free", note:"Only installer free {in:2} morning."},
-      {who:"aoife", state:"in", note:"Closing the month. Waiting on Dunne."},
-      {who:"niamh", state:"in", note:"On the counter. Two credit calls handed up."}
+      {who:"ciara", state:"stretched", note:"Covering DC-05 tonight and the DC-02 post {in:1}."},
+      {who:"niall", state:"in", note:"Week 50 lines before Thursday's cut-off."},
+      {who:"sinead", state:"in", note:"Seán Murphy's pay query is hers."},
+      {who:"declan", state:"in", note:"Conor Dunne's AvSec renewal."}
     ]
   },
 
   /* Agents overnight: id = an agent in AGENT_DEFS (data.js), mins = work it saved */
   agents: [
-    {id:"credit", did:"Drafted three chases and sent none. They wait for your yes.", mins:40},
-    {id:"ops", did:"Renewed the Xero connection at 02:14, before its token lapsed. 148 invoices posted.", mins:25},
-    {id:"stock", did:"Raised two order lines for {in:2}'s jobs. That is PO-4471.", mins:30},
-    {id:"visits", did:"Put Séamus on {in:2}'s depot check.", mins:15}
+    {id:"attendance", did:"Matched Monday and Tuesday's clocks. Explained 10 exceptions and changed no records.", mins:45},
+    {id:"payroll", did:"Verified 162 of 172 lines and listed 3 Planet records for Niall.", mins:40},
+    {id:"roster", did:"Ranked the relief pool for DC-05 tonight. Proposed Joe Bloggs; assigned nobody.", mins:20},
+    {id:"hradmin", did:"Logged Seán Murphy's pay query and drafted a reply. Sent nothing.", mins:15}
   ],
 
-  clear: ["backups", "payroll", "VAT", "insurance cover", "every connection"],
+  clear: ["rest rules", "48 h weeks", "backups", "every simulated import"],
 
   /* The voice note. Written for the ear: numbers the way people say them.
      target = a needs id, an area id, or headline | coming | agents | clear.
@@ -231,18 +196,18 @@ export const BRIEF = {
     lang: ["en-IE", "en-GB", "en-AU", "en-US"],
     rate: 1,
     script: [
-      {target:"headline", text:"Good morning {owner}. Here's your brief for {today}. Two things need you before lunch: the Munster order, and the Ballincollig lease."},
-      {target:"po", text:"First, the Munster purchase order. Fourteen thousand, two hundred and eighty euro. That's about four thousand over your sign-off, so it came to you. It covers {in:2}'s jobs at June prices."},
-      {target:"lease", text:"Second, Ballincollig. The lease notice closes {in:2}. That depot brings in thirty-eight percent of counter revenue, and the rent is about four percent of that. The landlord emailed new terms last night."},
-      {target:"dunne", text:"Then Dunne and Sons. They owe twenty-eight thousand, seventy-four days late, but they're still ordering every week. Liam rang last night asking to spread it out, so the instalment offer is drafted and waiting on you."},
-      {target:"inbox", text:"Your inbox. Sixty-three emails came in overnight, and six are worth your time. Brian Hegarty is offering two more years on the lease at the same rent. Dermot wants {in:2}'s delivery moved by a day, and there's room on Van Two. And a customer in Glanmire says the new boiler is knocking. The rest is filed."},
-      {target:"messages", text:"On messages. Liam Dunne left that voicemail. McKenna Transport want thirty-day terms on their quote. And Tom has doubled up the crews while Van Four is off the road."},
-      {target:"money", text:"On money. Seven thousand three hundred came in overnight, most of it from Casey Builders. Cash collected is up four percent on a normal month. Overdue debt is up eight thousand, nearly all Dunne. And a hundred and forty-eight invoices posted to Xero overnight."},
-      {target:"customers", text:"On customers. Enquiries had their best month this year. McKenna Transport came in overnight and scored eighty-two out of a hundred. Riverside accepted the block C quote. And the Kelleher quote in Cobh runs out {in:2} with no reply."},
-      {target:"operations", text:"On jobs. Eleven are running late, seven of them at Ballincollig since Van Four went off the road. Séamus has the depot check, and the stock order is ready once you approve Munster."},
+      {target:"headline", text:"Good morning {owner}. Here's your operations briefing for {today}. Three things need you: cover for DC-05 tonight, Seán Murphy's overtime, and a review of Conor Dunne's Saturday shift."},
+      {target:"cover", text:"First, DC-05. Michael Tierney is out sick to Friday, so tonight's night shift is open from seven. The Roster Assistant says Joe Bloggs is the best fit. He's free, he has no hours this week, and his evidence for the site is current. Nobody's assigned until someone confirms it."},
+      {target:"payq", text:"Second, Seán Murphy. He stayed until five past nine on Monday at FS-01 because his relief was late. The card reader, the supervisor's timesheet and his own email all agree, but Planet only has eleven and a half hours. Approve the overtime and his line goes through."},
+      {target:"avsec", text:"Third, Conor Dunne. His aviation security training lapsed on the thirtieth of November, and he's down for AV-03 on Saturday. The shift is flagged, not changed. Declan has the renewal."},
+      {target:"inbox", text:"In the HR inbox, four emails. Seán's pay query, a mortgage letter for Aishling Quinn, Gráinne asking about her first aid refresher, and Michael's sick cert. Every reply is drafted. None are sent."},
+      {target:"messages", text:"From the sites. The AV-01 supervisor confirmed Aoife was on post Monday night. DC-02 want an extra officer on {in:1} night, and Fiona Byrne is proposed. And we still need the DC-03 supervisor to say when Tomasz Nowak was relieved."},
+      {target:"money", text:"On payroll. Week fifty is ninety-four percent ready. A hundred and sixty-two of a hundred and seventy-two lines agree across all four sources. Ten are held back, and three Planet records need Niall to correct them."},
+      {target:"customers", text:"On sites. All thirteen are running. DC-05 tonight and the DC-02 post on {in:1} are the two to watch."},
+      {target:"operations", text:"On coverage. Ninety-nine point two percent of the week is covered, six hundred and nineteen of six hundred and twenty-four shifts. Ten attendance exceptions on Monday and Tuesday, six fewer than last week."},
       {target:"coming", text:"{coming}"},
-      {target:"agents", text:"While you slept, the agents put in close to two hours of work. Three chases drafted, the Xero connection renewed before it lapsed, the stock order raised, and Séamus booked for the depot check."},
-      {target:"clear", text:"Everything else checked out: backups, payroll, VAT, insurance and every connection. That's you sorted, {owner}."}
+      {target:"agents", text:"Overnight the agents put in about two hours. Clocks matched, payroll lines verified, cover ranked for DC-05 and a reply drafted for Seán. They proposed everything and changed nothing."},
+      {target:"clear", text:"Everything else checked out: rest rules, weekly hours and every simulated import. That's you sorted, {owner}."}
     ]
   }
 };

@@ -5,8 +5,8 @@ import * as M from "../model";
 import { Lollipop, TickGauge } from "../viz";
 import { sum, type AreaProps } from "./types";
 
-const CREW = ["Séamus Byrne", "Tom Walsh", "Niamh Cronin"];
-const SITES = ["Ó Riain, Glanmire", "Casey Builders", "Fitzgerald Heating", "Kelleher, Cobh", "Murphy, Douglas", "Walsh, Blarney", "Riverside Developments"];
+const CREW = ["Ciara Doyle", "Niall Brennan", "Sinéad Kavanagh"];
+const SITES = ["DC-01", "DC-02", "DC-05", "FS-01", "PH-01", "AV-01", "AV-03"];
 const SLA = 48;
 
 const clock = (h: number) => String(Math.floor(h)).padStart(2, "0") + ":" + (h % 1 >= 0.5 ? "30" : "00");
@@ -99,7 +99,7 @@ export default function Support({ a, color, series }: AreaProps) {
             return (
               <div key={o.id} className="ma-later">
                 <b>
-                  {s ? clock(s.h) : "–"}
+                  {s ? clock(s.h) : "-"}
                   {s?.day ? <em>tmrw</em> : null}
                 </b>
                 <span>

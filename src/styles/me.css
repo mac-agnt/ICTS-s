@@ -11,3 +11,23 @@
 .me-status .ui-seg{display:flex;width:100%}
 .me-status .ui-seg button{flex:1;justify-content:center;padding:0 4px;font-size:11.5px}
 .me-status-note{margin:8px 2px 0;min-height:30px;font-size:11.5px;line-height:1.35;color:var(--dim);animation:fadeIn .3s var(--ease) both}
+
+/* Workspace switcher (ICTS roles): opens upward from the signed-in card. */
+.me-switch{position:relative}
+.me-row.is-btn{width:100%;border:0;background:none;padding:4px;margin:-4px;border-radius:14px;cursor:pointer;text-align:left;color:inherit;font:inherit;transition:background-color .2s var(--ease)}
+.me-row.is-btn:hover{background:var(--track)}
+.me-row.is-btn:focus-visible{outline:2px solid var(--accent-line);outline-offset:2px}
+.me-caret{flex:none;color:var(--faint);transition:transform .2s var(--ease)}
+.me-row.is-btn[aria-expanded="true"] .me-caret{transform:rotate(180deg)}
+.me-roles{position:absolute;left:-6px;width:300px;bottom:calc(100% + 10px);z-index:70;padding:6px;border-radius:16px;background:var(--overlay);border:1px solid var(--border-strong);box-shadow:0 18px 48px var(--glass-shadow);animation:meUp .18s var(--ease) both}
+.me-roles-head{padding:6px 10px 6px;font-size:11.5px;color:var(--faint)}
+.me-role-item{width:100%;display:flex;align-items:center;gap:10px;padding:8px 8px;border:0;border-radius:11px;background:none;color:var(--body);cursor:pointer;text-align:left;font:inherit}
+.me-role-item:hover{background:var(--track);color:var(--ink)}
+.me-role-item.is-on{background:var(--accent-soft);color:var(--ink)}
+.me-role-av{width:28px;height:28px;flex:none;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:600;background:var(--surface-2);color:var(--dim)}
+.me-role-item.is-on .me-role-av{background:var(--accent);color:var(--on-accent)}
+.me-role-txt{min-width:0;display:flex;flex-direction:column}
+.me-role-t{font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap}
+.me-role-s{font-size:11.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@keyframes meUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.me-roles{animation:none}}

@@ -64,7 +64,7 @@ export default function Home({ v }: { v: any }) {
                   </span>
                 </button>
                 <h1 className="hm-hello">
-                  {v.greetingPrefix} <em>{v.greetingName}</em>
+                  {v.greetingPrefix} <em>{v.greetingName}</em>.
                 </h1>
                 <p className="hm-sub">{v.homeSubline}</p>
               </div>

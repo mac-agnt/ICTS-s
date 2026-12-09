@@ -736,7 +736,7 @@ export default function Calendar({ v }: { v: any }) {
               {(["mine", "everyone"] as const).map((w) => (
                 <button key={w} type="button" role="menuitemradio" aria-checked={who === w} className="ui-menu-item" onClick={() => { setWho(w); setMenu(null); }}>
                   <span className="ui-menu-icon"><Ico d={w === "mine" ? "user" : "users"} size={15} /></span>
-                  <span className="ui-menu-label">{w === "mine" ? "Mine" : "Everyone at Kilbride Group"}</span>
+                  <span className="ui-menu-label">{w === "mine" ? "Mine" : "Everyone at ICTS Ireland"}</span>
                   {who === w && <Ico d="check" size={13} sw={2.4} className="cl-menu-check" />}
                 </button>
               ))}

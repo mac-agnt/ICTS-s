@@ -67,6 +67,16 @@ import {
   buildGraph
 } from "./data";
 import { BRIEF } from "./briefData";
+import { OPS_PAGES, BI_PAGES, OPS_ICONS, isIctsPage, ictsLabel } from "../icts/nav";
+import { setPersist } from "../components/usePersist";
+import { getDb, resolveException, reopenException, requestConfirmation, logPerson, assignShift, unassignShift } from "../icts/store";
+import { attendanceOf, proposedPayable } from "../icts/derive";
+
+/* Greetings follow the clock in Dublin, wherever the demo is shown. */
+const dublinHour = () => {
+  try { return Number(new Intl.DateTimeFormat("en-IE", {hour:"numeric", hourCycle:"h23", timeZone:"Europe/Dublin"}).format(new Date())); }
+  catch (e) { return new Date().getHours(); }
+};
 
 /* ── Locked layout ──────────────────────────────────────────────────────────
    These two rules hold for every client build, whatever data.js says:
@@ -98,7 +108,7 @@ const NAV = (() => {
 
 /* All state and behaviour for Pulse. renderVals() returns the flat object the views render from. */
 export default class PulseLogic extends DCLogic {
-  state = { w: typeof window === "undefined" ? 1440 : window.innerWidth, theme:"harbour", page:"Home", draft:"", query:"", thread:[], typed:0, paletteOpen:false, showNotifs:false, palScope:"All", palSel:0, palRecent:["Dunne & Sons Ltd","Credit Control"],
+  state = { w: typeof window === "undefined" ? 1440 : window.innerWidth, theme:"icts", page:"Home", draft:"", query:"", thread:[], typed:0, paletteOpen:false, showNotifs:false, palScope:"All", palSel:0, palRecent:["DC-05","Roster Assistant"],
             done:{}, resolved:{}, approved:{}, inboxFilter:"All", approvalFilter:"Awaiting you", open:null, range:"30d",
             workDoc:null, workDocTab:"work",
             queue:"mine", recordTab:"Overview", record:"person", hovered:null, hoverLabel:"", hoverHint:"", hoverTop:0,
@@ -110,20 +120,20 @@ export default class PulseLogic extends DCLogic {
             adminOpen:null, adminFlags:{}, adminGroup:null,
             actPaused:false, actHover:null, actKpi:"all", actQuery:"", actOpen:null, actTick:0,
             recSection:"ontology", recAsk:"", treeOpen:true, treeExpanded:{}, treeFile:"fl-1", treeQuery:"",
-            ontoNode:"Organisation", ontoHover:null, ontoLayout:"Force",
+            ontoNode:"Site", ontoHover:null, ontoLayout:"Force",
             newRecOpen:false, newRecName:"", newRecTemplate:"Field sheet", newRecCat:"All", addedRecords:[],
             opsFilter:"all", opsOff:{}, opsOpen:null, opsScope:"week", opsDay:26, opsOrder:null, opsDrag:null,
             opsBuilderOpen:false, opsBuilderMode:"workflow", builderText:"", builderGenerated:false,
-            railOpen:true, barOpen:true, chatRailPinned:false, widgetEdit:false, widgets:["brief","inbox","work","activity"],
-            kpiEdit:false, kpiKeys:["revenue","cash","overdue","margin"],
+            railOpen:true, barOpen:true, chatRailPinned:false, widgetEdit:false, widgets:["brief","ops","inbox","work"],
+            kpiEdit:false, kpiKeys:["coverage","exceptions","readiness","training"],
             aspect:"overview", filterMenuOpen:false, customFilter:"", extraFilters:[],
             workWidget:"queue", miniOpen:false, miniThread:[], miniDraft:"", miniTab:"chat", miniTone:"plain", miniWorkOpen:"tasks",
-            agents:AGENT_DEFS, agentId:"briefing", groupNames:{}, agentQuery:"", agentDraft:"", agentExtra:{},
+            agents:AGENT_DEFS, agentId:"exec", groupNames:{}, agentQuery:"", agentDraft:"", agentExtra:{},
             builderOpen:false, builderMode:"new", trained:false, training:false, trainPhase:0,
             briefThread:[], briefDraft:"", briefPicks:{},
             briefingDone:{}, briefingAutoplay:false,
             agentSpec:{name:"", shape:"crown-pebble", tint:"#191c1f", persona:"", personality:"Straight-talking",
-                   answer:"Short answers", context:["Organisations","Tasks"], skills:["Search records","Summarise activity"], tasks:[]} };
+                   answer:"Short answers", context:["Sites","Shifts"], skills:["Search records","Summarise activity"], tasks:[]} };
 
   /* One event per stream on its own cadence, so the three columns never move in
      lockstep. A hovered column and a paused view are both simply skipped. */
@@ -180,7 +190,7 @@ export default class PulseLogic extends DCLogic {
 
   /* Keyword search: match the query against cluster names, then trace a real
      path between two matches (or around one, if only a single cluster hits)
-     using the same Dijkstra the ambient sparks use — so the result is an
+     using the same Dijkstra the ambient sparks use, so the result is an
      actual route through the graph, not a fake highlight. */
   matchClusters(q){
     const words = q.toLowerCase().split(/[^a-z]+/).filter(Boolean);
@@ -218,7 +228,7 @@ export default class PulseLogic extends DCLogic {
       return;
     }
 
-    // A single match fans out several routes at once — everything the graph
+    // A single match fans out several routes at once, everything the graph
     // has connected to that topic, not just one path to one other record.
     const hub = hubOf(hits[0]);
     const fanCount = Math.min(5, Math.max(3, hub.length));
@@ -280,7 +290,7 @@ export default class PulseLogic extends DCLogic {
 
   clearOntoQuery(){ this.setState({ontoQuery:"", ontoResult:null}); this.planSearch(); }
 
-  /* The node closest to the origin — every inbound trace converges here. */
+  /* The node closest to the origin, every inbound trace converges here. */
   centreNode(){
     if (this._centre !== undefined) return this._centre;
     const nodes = this.graph.nodes;
@@ -952,7 +962,7 @@ export default class PulseLogic extends DCLogic {
     ctx.globalAlpha = 1;
     ctx.textAlign = "left";
 
-    // the bloom bed, scaled back over the scene (dark themes only — on paper the
+    // the bloom bed, scaled back over the scene (dark themes only, on paper the
     // stamps already landed source-over)
     if (!bloom.light){
       ctx.globalCompositeOperation = "lighter";
@@ -1032,7 +1042,7 @@ export default class PulseLogic extends DCLogic {
       if (asked < BRIEF_QUESTIONS.length){
         thread.push({kind:"msg", role:"agent",
           text: asked === 0
-            ? "\u201c" + text + "\u201d — I can do that. First, what should it cover?"
+            ? "\u201c" + text + "\u201d, I can do that. First, what should it cover?"
             : "Noted. One more: when should it land?"});
         thread.push({kind:"card", q:asked, done:false});
       } else {
@@ -1094,7 +1104,7 @@ export default class PulseLogic extends DCLogic {
   }
   /* A timer, not rAF: background/hidden frames throttle rAF to nothing and the
      count would freeze part-way through. */
-  /* Shared by the picker, drag-and-drop and paste — the file dialog can be
+  /* Shared by the picker, drag-and-drop and paste, the file dialog can be
      blocked in an embedded frame, so there is always another way in. */
   readBgFile(f){
     if (!f || !/^image\//.test(f.type || "")) return;
@@ -1123,7 +1133,7 @@ export default class PulseLogic extends DCLogic {
     return "You are " + (s.agentSpec.name || "this agent") + " inside Pulse.\n"
       + "Voice: " + s.agentSpec.personality.toLowerCase() + ". " + s.agentSpec.answer.toLowerCase() + ".\n"
       + "You read the whole ontology through registered tools only, filtered by the grants of whoever is asking.\n"
-      + "This client says merchant, not organisation, and job, not task. Money is in euro.\n"
+      + "This client says officer, not person, site, not organisation, and shift, not task. Money is in euro.\n"
       + "Never act on anything with an effect. Propose it and wait for a yes.";
   }
   sendTune(){
@@ -1133,7 +1143,7 @@ export default class PulseLogic extends DCLogic {
       tuneDraft:"",
       tuneThread: (prev.tuneThread || []).concat([
         {role:"you", text},
-        {role:"agent", text:"Done — I pinned that to my prompt. It takes effect on the next run."}
+        {role:"agent", text:"Done, I pinned that to my prompt. It takes effect on the next run."}
       ]),
       sysPrompt: this.systemPrompt(prev) + "\n" + text
     }));
@@ -1224,6 +1234,40 @@ export default class PulseLogic extends DCLogic {
     this.setState({thread, draft:"", query:"", paletteOpen:false, page:"Home", open:null});
   }
 
+  /* Decisions made in the inbox, the island, Briefing or Approvals reach the ICTS store, written
+     as the signed-in person. Each fires once, when the key or approval first turns on, and
+     undo puts the store back where it can. */
+  componentDidUpdate(prevProps){
+    super.componentDidUpdate(prevProps);
+    const st = this.state;
+    const prevState = this._seen || {resolved:{}, approved:{}};
+    if (st.resolved === prevState.resolved && st.approved === prevState.approved) return;
+    this._seen = {resolved:st.resolved, approved:st.approved};
+    const on = (key, ap) => (!!st.resolved[key] && !prevState.resolved[key]) || (!!st.approved[ap] && !prevState.approved[ap]);
+    const off = (key, ap) => (!st.resolved[key] && !!prevState.resolved[key]) || (!st.approved[ap] && !!prevState.approved[ap]);
+    const SEAN = "sh-fs-01-0d0";
+    if (on("payq", "a1")){
+      const db = getDb(), r = attendanceOf(db, SEAN);
+      if (r && r.state === "exception") resolveException(SEAN, {payableMins:proposedPayable(db, r),
+        note:"Overtime approved. Relief was late; the FS-01 supervisor's signed timesheet shows 14 h.",
+        evidence:["ID card clocks","Site timesheet (signed)"], confirmedBy:"FS-01 supervisor"});
+    } else if (off("payq", "a1") && !st.resolved.payq && !st.approved.a1) reopenException(SEAN);
+    if (on("clock")){
+      const r = attendanceOf(getDb(), "sh-dc-03-1d0");
+      if (r && r.state === "exception" && !r.confirmation) requestConfirmation("sh-dc-03-1d0");
+    }
+    if (on("", "a2")){
+      const s = getDb().shifts.find(x => x.id === "sh-dc-02-3n-adhoc");
+      const fiona = getDb().people.find(p => p.name === "Fiona Byrne");
+      if (s && !s.personId && fiona) assignShift(s.id, fiona.id, {via:"assistant", reason:"Approved from Approvals"});
+    } else if (off("", "a2")){
+      const s = getDb().shifts.find(x => x.id === "sh-dc-02-3n-adhoc");
+      if (s && s.personId) unassignShift(s.id, "Approval undone");
+    }
+    if (on("", "a4")) logPerson("Training", "Approved refresher booking", "Gráinne O'Neill", "Two-day first aid refresher, 14 and 15 December");
+    if (on("", "a5")) logPerson("Payroll", "Approved Planet corrections list", "PB-2026-50", "3 records for Niall Brennan to correct in Planet. Pulse does not write to Planet.");
+  }
+
   hover(key, label, hint, e){
     const r = e && e.currentTarget ? e.currentTarget.getBoundingClientRect() : null;
     this.setState(prev => ({hovered:key, hoverLabel:label, hoverHint:hint,
@@ -1235,9 +1279,15 @@ export default class PulseLogic extends DCLogic {
      routes as Agents with the approvals tab open. extra is merged into the
      same update (a Records or Work tab, say). */
   go(page, extra){
+    // ICTS workspaces open on one record when extra carries focus (a shiftId, caseId, personId...).
+    if (extra && extra.focus){
+      setPersist("icts:focus:" + page, Object.assign({}, extra.focus, {t:Date.now()}));
+      extra = Object.assign({}, extra);
+      delete extra.focus;
+    }
     const st = this.state;
     const route = (p, tab) => p === "Agents" && tab === "approvals" ? "Approvals" : p;
-    const order = NAV.flat.map(n => n.page).concat(["Settings"]);
+    const order = NAV.flat.map(n => n.page).concat(BI_PAGES.map(n => n.page), OPS_PAGES.map(n => n.page), ["Settings"]);
     const from = order.indexOf(route(st.page, st.agentsTab)), to = order.indexOf(page);
     if (from > -1 && to > -1 && from !== to) this.setState(p => ({navDir: to > from ? 1 : -1, navSeq:(p.navSeq || 0) + 1}));
     const tab = page === "Approvals" ? {agentsTab:"approvals"} : page === "Agents" ? {agentsTab:"agents"} : {};
@@ -1274,7 +1324,7 @@ export default class PulseLogic extends DCLogic {
       const title = prev.newTask.trim();
       if (!title) return {newTask:""};
       return {newTask:"", addedTasks: [{id:"n" + Date.now(), title, status:"Not started",
-        priority:prev.newPriority, who:"MK", due:"No due date", late:false,
+        priority:prev.newPriority, who:"AM", due:"No due date", late:false,
         client:"No client", day:"Any day", mins:"Mins", view:"All tasks"}].concat(prev.addedTasks)};
     });
   }
@@ -1296,7 +1346,7 @@ export default class PulseLogic extends DCLogic {
     this.setState(prev => {
       const extra = (prev.agentExtra[id] || []).concat([
         {kind:"user", text:q},
-        {kind:"agent", text:"on it. i'll come back when there's something to decide — nothing that changes a record goes through without your yes."}
+        {kind:"agent", text:"on it. i'll come back when there's something to decide, nothing that changes a record goes through without your yes."}
       ]);
       return {agentExtra: Object.assign({}, prev.agentExtra, {[id]: extra}), agentDraft:""};
     });
@@ -1312,7 +1362,7 @@ export default class PulseLogic extends DCLogic {
     this._lastFrame = t;
     // The canvas mounts and unmounts with the tab, and a ref on a plain element
     // is not wired by the template compiler, so resolve it from the DOM. Its
-    // presence — not component state — is what says the ontology is on screen.
+    // presence, not component state, is what says the ontology is on screen.
     if (!this.canvas || !this.canvas.isConnected){
       this.canvas = document.querySelector("canvas[data-onto-graph]");
     }
@@ -1357,7 +1407,7 @@ export default class PulseLogic extends DCLogic {
       && ((n.sync.inbox && st.resolved[n.sync.inbox]) || (n.sync.approval && st.approved[n.sync.approval]))))).length;
 
     // Equal grid columns (width:max-content + 1fr) let a single thumb glide by
-    // translateX(index * 100%) — no measurement, and identical motion everywhere.
+    // translateX(index * 100%), no measurement, and identical motion everywhere.
     const SLIDE = "transform .46s cubic-bezier(.22,.9,.16,1),background .3s var(--ease)";
     const segTrack = (extra) => "position:relative;display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;;border-radius:999px"
       + "width:max-content;max-width:100%;align-items:center;padding:4px;background:var(--surface-faint);"
@@ -1390,10 +1440,10 @@ export default class PulseLogic extends DCLogic {
       + "transition:opacity .2s ease,transform .38s cubic-bezier(.16,1.5,.3,1),visibility .2s;"
       + (shown ? "visibility:visible" : "visibility:hidden;opacity:0;transform:translate(-12px,-50%) scale(.92)")
 
-    // Open rail shows labels inline; collapsed rail shows them as the hover pill — never both.
+    // Open rail shows labels inline; collapsed rail shows them as the hover pill, never both.
     // Narrow windows (phones, split screens) get the slim rail so pages keep their width.
     const railOpen = st.railOpen && st.w >= 820;
-    // Collapsed: the label leaves the flex row entirely — otherwise its gap decentres the icon.
+    // Collapsed: the label leaves the flex row entirely, otherwise its gap decentres the icon.
     const inlineStyle = (hov, act) => railOpen
       ? "flex:1;min-width:0;font-size:13px;text-align:left;white-space:nowrap;overflow:hidden;opacity:1;"
         + "font-weight:" + (act ? "600" : "500") + ";"
@@ -1477,8 +1527,8 @@ export default class PulseLogic extends DCLogic {
     };
 
     const DAY_LOAD = {24:2, 25:3, 26:4, 27:5, 28:3, 29:0, 30:1, 31:2};
-    // A denser, Google-Calendar-style spread of events across the whole month —
-    // not just the last week — so the month grid actually has something in it.
+    // A denser, Google-Calendar-style spread of events across the whole month,
+    // not just the last week, so the month grid actually has something in it.
     const MONTH_EVENTS = [
       [2,"o1"], [3,"o6"], [5,"o2"], [6,"o4"], [9,"o3"], [10,"o5"], [12,"o1"], [13,"o6"],
       [16,"o2"], [17,"o4"], [19,"o3"], [20,"o5"], [23,"o1"], [24,"o2"], [24,"o5"],
@@ -1583,7 +1633,7 @@ export default class PulseLogic extends DCLogic {
       agendaTitle: st.opsDay === 26 ? "Today" : "Wed " + st.opsDay + " Aug",
       dragHint: true,
       agenda: (st.opsOrder || ["o5","o2","o3","o10","o4","o6","o9","o8"]).map(id => OPS_DEFS.find(w => w.id === id)).filter(Boolean).map(w => ({
-        time: (w.trigger.match(/\d{2}:\d{2}/) || ["—"])[0],
+        time: (w.trigger.match(/\d{2}:\d{2}/) || ["-"])[0],
         name:w.name, owner:w.owner,
         color: STATUS_TINT[opsStatusOf(w)][0],
         opacity: st.opsDrag === w.id ? "0.5" : "1",
@@ -1638,14 +1688,14 @@ export default class PulseLogic extends DCLogic {
 
     const BUILDER_COPY = {
       workflow: {title:"Create a workflow", hint:"PLAIN ENGLISH FIRST",
-        placeholder:"Every Friday, review all open deals. Flag anything inactive for 10 days and prepare a summary for management.",
-        examples:["Chase quotes nobody replied to","Warn me before a certificate lapses"], save:"Create workflow"},
+        placeholder:"Every Thursday, list any rostered officer whose evidence lapses before their next shift and prepare a summary for Training.",
+        examples:["Flag overtime without an amendment","Warn me before a certificate lapses"], save:"Create workflow"},
       schedule: {title:"Schedule a task", hint:"RECURRING WORK",
-        placeholder:"Every Thursday at 9am, check stock against this week's jobs and raise the order lines.",
-        examples:["Monthly VAT return reminder","Weekly van checks"], save:"Schedule it"},
+        placeholder:"Every Thursday at 2pm, remind Ciara to publish next week's roster with the draft changes listed.",
+        examples:["Payroll cut-off reminder","Weekly site timesheet check"], save:"Schedule it"},
       teach: {title:"Teach an agent", hint:"A NEW ROUTINE FOR AN AGENT",
-        placeholder:"When an invoice goes past 60 days, tell me what changed about how that customer pays before you draft anything.",
-        examples:["Watch payment behaviour","Summarise the week for management"], save:"Teach it"}
+        placeholder:"When an officer clocks out more than an hour after the rostered finish, pull the timesheet and Planet record before you raise anything.",
+        examples:["Watch overtime patterns","Summarise the week for directors"], save:"Teach it"}
     }[st.opsBuilderMode] || {title:"Create a workflow", hint:"PLAIN ENGLISH FIRST", placeholder:"Describe what should happen.", examples:[], save:"Create"};
 
     const builderModel = {
@@ -1653,7 +1703,7 @@ export default class PulseLogic extends DCLogic {
       placeholder:BUILDER_COPY.placeholder, saveLabel:BUILDER_COPY.save,
       text: st.builderText, generated: st.builderGenerated,
       generateLabel: st.builderGenerated ? "Rebuild from the description" : "Build it",
-      footer: st.builderGenerated ? "Steps with effects always wait for your yes" : "Describe the outcome — Pulse works out the steps",
+      footer: st.builderGenerated ? "Steps with effects always wait for your yes" : "Describe the outcome. Pulse works out the steps",
       examples: BUILDER_COPY.examples.map(e => ({label:e, use: () => this.setState({builderText:e, builderGenerated:false})})),
       setText: (e) => this.setState({builderText:e.target.value}),
       generate: () => this.setState({builderGenerated:true}),
@@ -1665,7 +1715,7 @@ export default class PulseLogic extends DCLogic {
         ["CONDITION", "Skip deals already marked won or lost", "", "var(--border)", "var(--faint)"],
         ["ACTION", "Flag each one and write a management summary", "", "var(--border)", "var(--faint)"],
         ["AGENT", "Sales Agent", "It already has the deal context", "var(--border)", "var(--faint)"],
-        ["APPROVAL", "None — nothing leaves Pulse", "Add one if you want it emailed out", "var(--warn-soft)", AMBER],
+        ["APPROVAL", "None, nothing leaves Pulse", "Add one if you want it emailed out", "var(--warn-soft)", AMBER],
         ["SAFEGUARD", "Tries again by itself, then tells Operations", "", "var(--border)", "var(--faint)"],
         ["NOTIFY", "Post to Home and the management group", "", "var(--border)", "var(--faint)"]
       ].map(b => ({label:b[0], value:b[1], note:b[2], border:b[3], labelColor:b[4], edit: () => {}}))
@@ -1716,13 +1766,13 @@ export default class PulseLogic extends DCLogic {
 
     const HERO = {
       contacts:{eyebrow:"CONTACTS · " + CONTACTS.length + " ON FILE", title:"Everyone you deal with",
-        blurb:"Staff and external in one place. Ask in your own words — it matches on name, role, organisation and tag.",
-        placeholder:"Try “buyers in Cork”, “installers”, “on stop”…", kind:"KEYWORD", scroll:"SCROLL FOR THE FULL LIST",
-        suggestions:["on stop","installer","Casey","supplier"]},
+        blurb:"HQ staff, officers and client site contacts in one place. Ask in your own words: it matches on name, role, site and tag.",
+        placeholder:"Try “relief officers”, “AV-03”, “HQ”…", kind:"KEYWORD", scroll:"SCROLL FOR THE FULL LIST",
+        suggestions:["relief","supervisor","FS-01","HQ"]},
       files:{eyebrow:"FILES · " + FILE_TREE.filter(r => r.type === "file").length + " DOCUMENTS",
-        title:"Everything on record", blurb:"Contracts, certificates and invoices. Indexed pages are the ones Helios can read from.",
+        title:"Everything on record", blurb:"Assignment instructions, policies and certificates. Indexed pages are the ones Helios can read from.",
         placeholder:"Search inside every document…", kind:"FULL TEXT", scroll:"SCROLL FOR THE VIEWER",
-        suggestions:["credit","expiry","framework","invoice"]},
+        suggestions:["rest","expiry","post orders","Planet"]},
       ontology:{eyebrow:"ONTOLOGY", title:"Ontology", blurb:recSec.blurb,
         placeholder:"", kind:"", scroll:"", suggestions:[]}
     }[recSec.id] || {eyebrow:"RECORDS", title:recSec.label, blurb:"", placeholder:"", kind:"", scroll:"", suggestions:[]};
@@ -1750,7 +1800,7 @@ export default class PulseLogic extends DCLogic {
       askAnswer: recSec.id === "files"
         ? (fileHits ? fileHits + " of " + FILE_TREE.filter(r => r.type === "file").length + " documents contain that" : "No document contains that")
         : (matchedContacts.length
-          ? matchedContacts.length + " of " + CONTACTS.length + " match — on name, role, organisation and tag"
+          ? matchedContacts.length + " of " + CONTACTS.length + " match, on name, role, organisation and tag"
           : "Nothing matched. It searches name, role, organisation and tag only."),
       askTerms,
       askSuggestions: HERO.suggestions.map(s => ({label:s,
@@ -1758,7 +1808,7 @@ export default class PulseLogic extends DCLogic {
       contactCols: ["Name","Role","Email","Organisation","Tag"],
       tableCaption: askTerms.length
         ? "Filtered by " + askTerms.map(t => "“" + t + "”").join(" or ")
-        : "Staff, customers and suppliers as one set of records.",
+        : "HQ staff, officers and client site contacts as one set of records.",
       tableBadge: matchedContacts.length + " / " + CONTACTS.length,
       tableFooter: "Showing " + matchedContacts.length + " of " + CONTACTS.length + " contacts",
       contactsEmpty: matchedContacts.length === 0,
@@ -1872,7 +1922,7 @@ export default class PulseLogic extends DCLogic {
       addAccount: () => {
         const f = st.peopleForm || {};
         if (!f.name || !f.email) return;
-        const entry = [f.name, "Invited", f.email, "—", "active", f.role || "Standard", "Just invited"];
+        const entry = [f.name, "Invited", f.email, "-", "active", f.role || "Standard", "Just invited"];
         this.setState(p => ({peopleExtra: (p.peopleExtra || []).concat([entry]), peopleAddOpen:false, peopleForm:{name:"",email:"",role:"Standard"}}));
       },
       rows: roster.map((p, i) => {
@@ -1906,7 +1956,7 @@ export default class PulseLogic extends DCLogic {
       })
     };
 
-    /* Each connection reads as a pairing — Pulse on the left, the system on the
+    /* Each connection reads as a pairing, Pulse on the left, the system on the
        right, joined by a live link whose colour carries the status. */
     const integrationsModel = {
       cards: INTEGRATIONS.map((it, idx) => {
@@ -1977,7 +2027,7 @@ export default class PulseLogic extends DCLogic {
     };
 
     const adminModel = {
-      company: "Kilbride Group",
+      company: "ICTS Ireland",
       urgent: [
         ["3", "employees awaiting access", AMBER, "var(--warn-soft)", "people"],
         ["74", "duplicate records", AMBER, "var(--warn-soft)", "health"],
@@ -2119,7 +2169,7 @@ export default class PulseLogic extends DCLogic {
       .filter(e => { const k = e.title + "|" + e.actor + "|" + e.rel; if (seenTri[k]) return false; seenTri[k] = 1; return true; })
       .sort((a, b) => a.at - b.at);
     const WHY = {
-      failed: ["Nothing was lost — the work is queued and posts on reconnect.", "Retry", "Open the connection"],
+      failed: ["Nothing was lost, the work is queued and posts on reconnect.", "Retry", "Open the connection"],
       awaiting: ["Drafted and parked. It only moves when you say yes.", "Review and decide", "Open the record"]
     };
     const triageGroups = [
@@ -2144,7 +2194,7 @@ export default class PulseLogic extends DCLogic {
           open: () => this.setState({actOpen:e.id})
         }))};
     });
-    /* The People lens answers who is doing what right now — a roster of the
+    /* The People lens answers who is doing what right now, a roster of the
        staff with access, what each last touched, and what is parked on them. */
     const peopleLens = st.actKpi === "people";
     const peopleEvents = (feeds.people || []);
@@ -2185,7 +2235,7 @@ export default class PulseLogic extends DCLogic {
           ? "Everything parked waiting on your decision, oldest first. Nothing moves until you say yes."
           : peopleLens
             ? "42 of 48 staff have used Pulse today. Every edit, approval and decision below is written against the person who made it."
-            : "Data arriving, people acting and agents working — then the audit trail underneath.",
+            : "Data arriving, people acting and agents working, then the audit trail underneath.",
       peopleKpis: [
         ["Active today", "42 of 48", "signed in and working", LIME],
         ["Decisions made", "27", "approvals and sign-offs", GREEN],
@@ -2200,7 +2250,7 @@ export default class PulseLogic extends DCLogic {
       triageEmpty: attentionItems.length === 0,
       attentionKpis: [
         ["Awaiting your yes", String(attentionItems.filter(e => e.status === "awaiting").length), "drafted, never sent", AMBER],
-        ["Oldest wait", attentionItems.length ? shortAgo(attentionItems[0].at) : "—", "since it was raised", "#6ad0f0"],
+        ["Oldest wait", attentionItems.length ? shortAgo(attentionItems[0].at) : "-", "since it was raised", "#6ad0f0"],
         ["Decided today", "27", "approvals and sign-offs", GREEN],
         ["Handled without you", "212", "closed by agents today", LIME]
       ].map((k, ki) => ({label:k[0], value:k[1], hint:k[2], dot:k[3],
@@ -2309,9 +2359,9 @@ export default class PulseLogic extends DCLogic {
             {k:"WHEN", v: new Date(openEvent.at).toLocaleTimeString("en-IE")},
             {k:"EVENT ID", v: openEvent.id.toUpperCase()}],
           hasDiff: openEvent.stream === "people" || openEvent.stream === "data",
-          diff: [{field:"Status", before:"active", after:"on stop"},
-            {field:"Credit limit", before:"€20,000", after:"€20,000"},
-            {field:"Billing email", before:"—", after:"accounts@dunneandsons.ie"}],
+          diff: [{field:"Status", before:"awaiting", after:"recorded"},
+            {field:"Source", before:"none", after:openEvent.src + " (simulated)"},
+            {field:"Original records", before:"kept", after:"kept"}],
           related: [openEvent.rel, openEvent.actor, openEvent.src],
           audit: "Written to the event log · immutable · " + openEvent.id.toUpperCase(),
           canUndo: openEvent.stream === "people" && openEvent.status === "completed"};
@@ -2321,8 +2371,8 @@ export default class PulseLogic extends DCLogic {
     const g = this.graph, live = this.searches || [];
     const PHASE_WORD = {sweep:"expanding", path:"tracing", hold:"matched", fade:"clearing"};
     const graphModel = {
-      nodeCount: g ? g.nodes.length.toLocaleString("en-IE") : "—",
-      edgeCount: g ? g.edges.length.toLocaleString("en-IE") : "—",
+      nodeCount: g ? g.nodes.length.toLocaleString("en-IE") : "-",
+      edgeCount: g ? g.edges.length.toLocaleString("en-IE") : "-",
       running: live.filter(s => s.delay <= 0).length + " OF " + live.length,
       queries: live.map((s, i) => {
         const settled = Math.min(s.order.length, Math.floor(s.reveal));
@@ -2341,7 +2391,7 @@ export default class PulseLogic extends DCLogic {
         count: g ? String((this._legendCounts || (this._legendCounts = (() => {
           const c = new Array(CLUSTERS.length).fill(0);
           for (const nd of g.nodes) if (nd.kind !== "core" && nd.cluster >= 0) c[nd.cluster]++;
-          return c; })()))[i]) : "—"}))
+          return c; })()))[i]) : "-"}))
     };
 
     const oq = st.ontoQuery || "", ontoSearchRes = st.ontoResult;
@@ -2357,7 +2407,7 @@ export default class PulseLogic extends DCLogic {
       fromLabel: ontoSearchRes ? ontoSearchRes.from : "", toLabel: ontoSearchRes ? ontoSearchRes.to : "",
       hopsLabel: ontoSearchRes && ontoSearchRes.hops != null ? ontoSearchRes.hops + " hop" + (ontoSearchRes.hops === 1 ? "" : "s") + " between records" : "",
       connectedLabel: ontoSearchRes && ontoSearchRes.connected
-        ? (ontoSearchRes.connected.length ? "Also connected to " + ontoSearchRes.connected.join(", ") : "No other clusters reached this time — try again")
+        ? (ontoSearchRes.connected.length ? "Also connected to " + ontoSearchRes.connected.join(", ") : "No other clusters reached this time, try again")
         : ""
     };
 
@@ -2464,7 +2514,7 @@ export default class PulseLogic extends DCLogic {
     const segStyle = (active) => "display:flex;align-items:center;gap:7px;height:30px;padding:0 14px;border:0;border-radius:var(--r-ctl,11px);cursor:pointer;font-size:12.5px;white-space:nowrap;"
       + "transition:background .24s var(--ease),color .24s var(--ease),font-weight .24s var(--ease);"
       + (active ? "background:var(--pill-bg);color:var(--pill-ink);font-weight:500;box-shadow:0 2px 5px rgba(0,0,0,.34),0 6px 16px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.5);" : "background:none;color:var(--dim)");
-    // active/inactive are booleans the template branches on — a changed style string
+    // active/inactive are booleans the template branches on, a changed style string
     // on a keyless reused node does not reliably commit.
     const seg = (label, active, go, count) => ({label, go, count: count || "",
       active: !!active, inactive: !active});
@@ -2488,14 +2538,14 @@ export default class PulseLogic extends DCLogic {
       + (active ? "background:var(--pill-bg);color:var(--pill-ink);font-weight:500;box-shadow:0 2px 5px rgba(0,0,0,.34),0 6px 16px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.5);" : "background:none;color:var(--dim)");
 
     const TASKS = [
-      {id:"t1", title:"Chase INV-10428 — Dunne & Sons", due:"09:30", who:"AN", queue:["mine","overdue"], subject:"Dunne & Sons Ltd", priority:"high", late:true},
-      {id:"t2", title:"Reassign Van 04 jobs off Ballincollig", due:"11:00", who:"MK", queue:["mine","overdue"], subject:"Ballincollig depot", priority:"high", late:true},
-      {id:"t3", title:"Approve purchase order PO-4471", due:"12:00", who:"MK", queue:["mine"], subject:"PO-4471", priority:"normal"},
-      {id:"t4", title:"Call Casey Builders about Thursday", due:"14:00", who:"TW", queue:["mine","team"], subject:"Casey Builders", priority:"normal"},
-      {id:"t5", title:"Sign off August counter stocktake", due:"16:30", who:"SB", queue:["team"], subject:"Head office", priority:"low"},
-      {id:"t6", title:"Assign installer to Thursday depot visit", due:"Tomorrow", who:"—", queue:["unassigned","upcoming"], subject:"site-visits.visit", priority:"high"},
-      {id:"t7", title:"VAT return — August", due:"Fri", who:"AN", queue:["team","upcoming"], subject:"Head office", priority:"normal"},
-      {id:"t8", title:"Ballincollig lease decision", due:"Thu", who:"MK", queue:["mine","upcoming"], subject:"Ballincollig depot", priority:"high"}
+      {id:"t1", title:"Confirm cover for DC-05 tonight", due:"17:00", who:"CD", queue:["mine","team"], subject:"DC-05", priority:"high"},
+      {id:"t2", title:"Approve Seán Murphy's overtime, FS-01 Monday", due:"12:00", who:"AM", queue:["mine"], subject:"HR-2026-0418", priority:"high"},
+      {id:"t3", title:"Review Conor Dunne's Saturday shift at AV-03", due:"Fri", who:"AM", queue:["mine","upcoming"], subject:"AV-03", priority:"high"},
+      {id:"t4", title:"Clear Tomasz Nowak's missing clock-out", due:"Thu", who:"CD", queue:["team","upcoming"], subject:"DC-03", priority:"normal"},
+      {id:"t5", title:"Correct three Planet records for week 50", due:"Thu", who:"NB", queue:["team","upcoming"], subject:"PB-2026-50", priority:"normal"},
+      {id:"t6", title:"Staff the DC-02 ad hoc post, Thursday night", due:"Thu", who:"", queue:["unassigned","upcoming"], subject:"DC-02", priority:"high"},
+      {id:"t7", title:"Book Gráinne O'Neill's first aid refresher", due:"Fri", who:"DH", queue:["team","upcoming"], subject:"PH-01", priority:"normal"},
+      {id:"t8", title:"Final approval, payroll batch PB-2026-50", due:"Fri", who:"AM", queue:["mine","upcoming"], subject:"PB-2026-50", priority:"high"}
     ];
     const decorateTask = (t) => {
       const done = !!st.done[t.id];
@@ -2528,79 +2578,77 @@ export default class PulseLogic extends DCLogic {
     }));
     const queueTasks = (st.queue === "all" ? TASKS : TASKS.filter(t => t.queue.includes(st.queue))).map(decorateTask);
 
+    /* Approvals re-skinned for ICTS. Approving a1 or a2 writes to the ICTS store as the signed-in
+       person (see ictsEffects); nothing is approved by an agent. */
     const APPROVALS = [
-      {id:"a1", title:"Purchase order PO-4471 — €14,280", subject:"Munster Plumbing Supplies · raised by Aoife Nolan", age:"18m", status:"awaiting you",
-       steps:[{who:"Aoife Nolan",state:"raised 08:54",dot:GREEN},{who:"Martin Kilbride",state:"pending",dot:AMBER}],
-       work:{kind:"table", label:"PURCHASE ORDER", viewLabel:"View order",
-         headline:"PO-4471 · Munster Plumbing Supplies", sub:"Delivery Thursday 18 Sep · terms 30 days",
-         cols:["Line","Qty","Unit","Total"], align:["left","right","right","right"],
-         rows:[["22mm copper tube — 3m","240","€38.40","€9,216.00"],
-               ["Compression elbow 22mm","400","€4.10","€1,640.00"],
-               ["Solder ring coupler 22mm","600","€2.85","€1,710.00"],
-               ["Flux paste 350g","60","€28.57","€1,714.00"]],
-         totals:[["Net","€14,280.00"],["VAT 23% (reverse charge)","€0.00"],["Payable","€14,280.00"]],
-         thinking:[["Checked stock levels","All four lines are below reorder point"],
-                   ["Matched pricing","Unit prices equal the June supplier agreement"],
-                   ["Checked commitments","Three lines are committed to Thursday's jobs"],
-                   ["Checked threshold","€4,280 over Martin's sign-off limit, so it routed here"]],
-         tools:[["records.read","read"],["invoices.read","read"],["approvals.route","write"]],
-         risk:"No alternative supplier quote on file. Last price change was 14 June."}},
-      {id:"a2", title:"Credit limit increase — Casey Builders", subject:"€10,000 → €18,000 · raised by Niamh Cronin", age:"Yesterday", status:"awaiting you",
-       steps:[{who:"Niamh Cronin",state:"raised 16:02",dot:GREEN},{who:"Aoife Nolan",state:"approved 16:40",dot:GREEN},{who:"Martin Kilbride",state:"pending",dot:AMBER}],
-       work:{kind:"diff", label:"RECORD CHANGE", viewLabel:"View change",
-         headline:"Casey Builders Ltd · account CB-0142", sub:"Three fields change on approval, one unchanged",
-         diff:[["Credit limit","€10,000","€18,000"],["Terms","30 days","45 days"],["Risk band","B","B"],["Reviewed","14 Mar 2026","Today"]],
-         thinking:[["Read payment history","24 invoices, 22 paid on time, average 27 days"],
-                   ["Checked exposure","Current balance €7,400 — 74% of the existing limit"],
-                   ["Checked open work","€21k of quoted work would be blocked by the current limit"],
-                   ["Checked policy","Increases above €15,000 need your decision"]],
-         tools:[["records.read","read"],["invoices.read","read"],["records.update","write"]],
-         risk:"One late payment in February, 19 days over. Cleared in full."}},
-      {id:"a4", title:"Proposal — Ballincollig retrofit €62,400", subject:"Drafted by Helios · raised by Niamh Cronin", age:"3h", status:"awaiting you",
-       steps:[{who:"Niamh Cronin",state:"raised 06:10",dot:GREEN},{who:"Martin Kilbride",state:"pending",dot:AMBER}],
-       work:{kind:"doc", label:"PROPOSAL · 4 PAGES", viewLabel:"Read proposal",
-         headline:"Heating retrofit — Ballincollig depot", sub:"Prepared for Casey Builders Ltd · valid 30 days",
-         doc:[["Scope","Replace the depot's two oil boilers with a cascaded air-source system, re-balance the existing circuit and fit weather compensation controls. Work is phased over two weekends so the yard keeps running."],
-              ["Approach","Week one strips the plant room and lands the new units on the existing plinth. Week two commissions the cascade and hands over with a 12-month monitoring window."],
-              ["Commercials","€62,400 fixed price, 30% on order, 40% on plant delivery, 30% on handover. Excludes making good to the render."],
-              ["Why us","We hold the maintenance contract on the Glanmire site and carry the same plant in stock, so lead time is three weeks rather than nine."]],
-         totals:[["Plant","€38,900.00"],["Labour","€18,100.00"],["Controls and commissioning","€5,400.00"],["Total","€62,400.00"]],
-         thinking:[["Pulled the site record","Two oil boilers, 2009, last serviced March"],
-                   ["Priced from live stock","Plant is in stock at the Cork branch"],
-                   ["Reused past wording","Lifted scope language from the Glanmire proposal you approved"],
-                   ["Left a gap","No allowance for asbestos survey — flagged below"]],
-         tools:[["records.read","read"],["files.read","read"],["email.send","external"]],
-         risk:"No asbestos survey allowance. If the plant room needs one, add roughly €1,200."}},
-      {id:"a5", title:"Payment run — 14 suppliers €48,920", subject:"Scheduled by Cash Watch · Friday 19 Sep", age:"1h", status:"awaiting you",
-       steps:[{who:"Cash Watch",state:"proposed 09:40",dot:GREEN},{who:"Martin Kilbride",state:"pending",dot:AMBER}],
-       work:{kind:"table", label:"PAYMENT RUN", viewLabel:"View run",
-         headline:"Run PR-0238 · 14 payments", sub:"Leaves the AIB current account on Friday 19 Sep",
-         cols:["Supplier","Due","Invoices","Amount"], align:["left","left","right","right"],
-         rows:[["Munster Plumbing Supplies","19 Sep","3","€18,240.00"],
-               ["Tyrrell Insulation","19 Sep","1","€9,110.00"],
-               ["Kelleher Haulage","20 Sep","4","€7,480.00"],
-               ["Cork Electrical Wholesale","19 Sep","2","€6,300.00"],
-               ["10 others","19–24 Sep","11","€7,790.00"]],
-         totals:[["Run total","€48,920.00"],["Account balance after","€61,380.00"],["Held back","€2,410.00"]],
-         thinking:[["Read the ledger","31 invoices due inside seven days"],
-                   ["Held two back","Tyrrell credit note unresolved, Dineen job in dispute"],
-                   ["Checked the balance","Run leaves €61,380, above your €50k floor"],
-                   ["Checked mandates","All 14 have current SEPA mandates on file"]],
-         tools:[["invoices.read","read"],["payments.read","read"],["bank.payment.create","external"]],
-         risk:"Two invoices held back total €2,410. They will age past 60 days if not paid next run."}},
-      {id:"a3", title:"Write-off — INV-10233 €412", subject:"Glanmire Mechanical · raised by Aoife Nolan", age:"2 days", status:"approved",
-       steps:[{who:"Aoife Nolan",state:"raised",dot:GREEN},{who:"Martin Kilbride",state:"approved",dot:GREEN}],
-       work:{kind:"diff", label:"WRITE-OFF", viewLabel:"View write-off",
-         headline:"INV-10233 · Glanmire Mechanical", sub:"Two fields change on approval",
-         diff:[["Status","Past due 94 days","Written off"],["Balance","€412.00","€0.00"]],
-         thinking:[["Checked the age","94 days past due, three chases sent"],
-                   ["Checked the account","Company dissolved 12 August"],
-                   ["Checked the amount","Below your €500 write-off threshold"]],
-         tools:[["invoices.read","read"],["invoices.update","write"]],
-         risk:"None. The counterparty no longer exists."}}
+      {id:"a1", title:"Overtime: Seán Murphy, FS-01 Monday", subject:"2h 05m past the rostered finish · raised by Helios", age:"15m", status:"awaiting you",
+       steps:[{who:"Attendance Reconciliation Agent",state:"flagged 07:35",dot:GREEN},{who:"Alan McEvoy",state:"pending",dot:AMBER}],
+       work:{kind:"table", label:"OVERTIME", viewLabel:"View the evidence",
+         headline:"Seán Murphy · FS-01 · Monday 7 December", sub:"Day shift, rostered 07:00 to 19:00",
+         cols:["Source","Start","Finish","Hours"], align:["left","right","right","right"],
+         rows:[["Roster, version 3","07:00","19:00","12h"],
+               ["ID card clocks (simulated)","06:57","21:05","14h 08m"],
+               ["Site timesheet, signed","07:00","21:00","14h"],
+               ["Planet (simulated)","","","11h 30m"]],
+         totals:[["Unpaid break","30m"],["Payable on approval","13h 30m"],["Planet correction for Niall","+2h"]],
+         thinking:[["Matched the clocks","In 06:57, out 21:05 at the FS-01 gate readers"],
+                   ["Read the timesheet","Supervisor: late relief, stayed until 21:00 on her instruction"],
+                   ["Compared Planet","11.5 h held; the verified hours are 13.5 h"],
+                   ["Linked the case","Seán's pay query HR-2026-0418 waits on this decision"]],
+         tools:[["attendance.read","read"],["timesheets.read","read"],["approvals.route","write"]],
+         risk:"Approving adds a resolution beside the original clocks; nothing is edited. Planet still needs Niall's correction."}},
+      {id:"a2", title:"Cover: DC-02 Thursday night ad hoc post", subject:"Fiona Byrne proposed · raised by Roster Assistant", age:"2h", status:"awaiting you",
+       steps:[{who:"Roster Assistant",state:"proposed 06:55",dot:GREEN},{who:"Alan McEvoy",state:"pending",dot:AMBER}],
+       work:{kind:"diff", label:"ROSTER CHANGE", viewLabel:"View change",
+         headline:"DC-02 · Thursday 10 December · 19:00 to 07:00", sub:"Extra post requested by the client; not yet staffed",
+         diff:[["Officer","Open","Fiona Byrne"],["Hours this week","0 h","12 h"],["Rest before the shift","","over 11 h"],["Roster","Version 3","Draft change"]],
+         thinking:[["Ranked the relief pool","18 officers against rest, hours, availability and evidence"],
+                   ["Ruled two out","Mark Kinsella would pass 48 h; Joe Bloggs is unavailable Thursday"],
+                   ["Checked evidence","Fiona's PSA licence and DC site induction are current"],
+                   ["Left it as a draft","Ciara publishes the change to the supervisor"]],
+         tools:[["roster.read","read"],["training.read","read"],["roster.propose","write"]],
+         risk:"None found. Approving assigns Fiona as a draft change; it reaches the site when the roster is published."}},
+      {id:"a4", title:"Refresher booking: Gráinne O'Neill, first aid", subject:"Two-day course · raised by Declan Hughes", age:"1h", status:"awaiting you",
+       steps:[{who:"Training Oversight Agent",state:"drafted 07:15",dot:GREEN},{who:"Declan Hughes",state:"checked 08:10",dot:GREEN},{who:"Alan McEvoy",state:"pending",dot:AMBER}],
+       work:{kind:"doc", label:"TRAINING BOOKING", viewLabel:"Read the booking",
+         headline:"Occupational first aid refresher", sub:"Gráinne O'Neill · PH-01 · certificate expires 18 December",
+         doc:[["Why now","Her occupational first aid certificate expires on Friday 18 December. PH-01 needs a current first aider on every day shift."],
+              ["Course","Two-day refresher, Monday 14 and Tuesday 15 December, classroom, HQ training room."],
+              ["Cover","Her PH-01 day shifts on those dates are covered from the PH-01 day team; no relief officer needed."],
+              ["After","Declan files the new certificate against her record and the expiry flag clears."]],
+         totals:[["Course fee","€240.00"],["Paid hours","2 × 8h"],["Cover cost","€0.00"]],
+         thinking:[["Read her record","Certificate dated 18 Dec 2024, valid two years"],
+                   ["Checked her roster","Three PH-01 day shifts this week, none on the course dates"],
+                   ["Checked cover","PH-01 day team has a second first aider on both dates"]],
+         tools:[["training.read","read"],["roster.read","read"],["tasks.create","write"]],
+         risk:"None. If the booking slips past Friday, her PH-01 shifts are flagged for review."}},
+      {id:"a5", title:"Planet corrections: 3 records, week 50", subject:"For Niall to make in Planet · raised by Payroll Verification Agent", age:"1h", status:"awaiting you",
+       steps:[{who:"Payroll Verification Agent",state:"listed 07:48",dot:GREEN},{who:"Niall Brennan",state:"checked 08:05",dot:GREEN},{who:"Alan McEvoy",state:"pending",dot:AMBER}],
+       work:{kind:"table", label:"PLANET CORRECTIONS", viewLabel:"View the list",
+         headline:"PB-2026-50 · 3 Planet records differ", sub:"Pulse never writes to Planet. Niall makes these changes there.",
+         cols:["Officer","Shift","Planet","Verified"], align:["left","left","right","right"],
+         rows:[["Seán Murphy","FS-01 Mon day","11.5 h","13.5 h"],
+               ["Niamh Kelly","PH-01 Tue day","11.5 h","7.7 h"],
+               ["Lukas Schmidt","AV-02 Tue day","€16.50/h","€17.50/h"]],
+         totals:[["Records","3"],["Batch","PB-2026-50"],["Pay date","Fri 18 Dec"]],
+         thinking:[["Compared every line","172 Planet records against verified attendance"],
+                   ["Kept it to differences","169 already agree"],
+                   ["Checked the rate","AV-02 contract rate is €17.50 an hour"]],
+         tools:[["planet.read","read"],["payroll.read","read"],["tasks.create","write"]],
+         risk:"Seán's correction depends on approving his overtime first."}},
+      {id:"a3", title:"Payroll batch PB-2026-49, week 49", subject:"Submitted by Niall Brennan", age:"5 days", status:"approved",
+       steps:[{who:"Niall Brennan",state:"submitted",dot:GREEN},{who:"Alan McEvoy",state:"approved",dot:GREEN}],
+       work:{kind:"diff", label:"PAYROLL BATCH", viewLabel:"View batch",
+         headline:"PB-2026-49 · 30 Nov to 6 Dec 2026", sub:"Exported to Planet as a simulated CSV",
+         diff:[["Status","Awaiting final approval","Approved"],["Lines","174 verified","174 approved"]],
+         thinking:[["Checked every line","All four sources agreed on 174 lines"],
+                   ["Checked exceptions","None left open at cut-off"],
+                   ["Checked who approves","Director of Operations"]],
+         tools:[["payroll.read","read"],["payroll.approve","write"]],
+         risk:"None."}}
     ];
     const bucketOf = (a) => a.status === "approved" ? "Decided"
-      : a.steps.some(s => s.state === "pending" && s.who === "Martin Kilbride") ? "Awaiting you" : "Awaiting others";
+      : a.steps.some(s => s.state === "pending" && s.who === "Alan McEvoy") ? "Awaiting you" : "Awaiting others";
     const APPROVAL_COUNTS = {"Awaiting you":0, "Awaiting others":0, "Decided":0};
     APPROVALS.filter(a => !st.approved[a.id]).forEach(a => { APPROVAL_COUNTS[bucketOf(a)] += 1; });
     const approvalView = st.workViews.approvals || "Awaiting you";
@@ -2630,8 +2678,8 @@ export default class PulseLogic extends DCLogic {
     }));
 
     /* An approval is a decision about a piece of work, so the work itself has
-       to be readable before the yes. The payload shape differs per request —
-       a document, a table, a field-level change — and the viewer renders
+       to be readable before the yes. The payload shape differs per request,
+       a document, a table, a field-level change, and the viewer renders
        whichever one the approval carries, alongside the reasoning and the
        tools that will fire. */
     const wDoc = APPROVALS.find(a => a.id === st.workDoc);
@@ -2648,8 +2696,8 @@ export default class PulseLogic extends DCLogic {
       let kindIcon = "M6 3.5h9l3.5 3.5v13.5H6Z M15 3.5V7h3.5";
       if (w.kind === "table"){
         facts = [["Lines", String((w.rows || []).length)],
-                 ["Value", lastTotal ? lastTotal[1] : "—"],
-                 ["Terms", (w.sub || "").split(" · ").slice(-1)[0] || "—"]];
+                 ["Value", lastTotal ? lastTotal[1] : "-"],
+                 ["Terms", (w.sub || "").split(" · ").slice(-1)[0] || "-"]];
         kindIcon = "M4 6.5h16 M4 12h16 M4 17.5h16 M9 4v16";
       } else if (w.kind === "diff"){
         facts = [["Fields changing", String(changed.length)]]
@@ -2657,7 +2705,7 @@ export default class PulseLogic extends DCLogic {
         kindIcon = "M4 8h9l-2.5-2.5 M20 16h-9l2.5 2.5";
       } else if (w.kind === "doc"){
         facts = [["Sections", String((w.doc || []).length)],
-                 ["Value", lastTotal ? lastTotal[1] : (wDoc.title.match(/€[\d,\.]+/) || ["—"])[0]],
+                 ["Value", lastTotal ? lastTotal[1] : (wDoc.title.match(/€[\d,\.]+/) || ["-"])[0]],
                  ["Prepared by", (wDoc.subject || "").indexOf("Helios") > -1 ? "Agent draft" : "Team"]];
         kindIcon = "M6 3.5h9l3.5 3.5v13.5H6Z M15 3.5V7h3.5 M9 12h6 M9 16h4";
       }
@@ -2754,29 +2802,29 @@ export default class PulseLogic extends DCLogic {
     const metricGroups = [
       {title:"Operations", description:"Universal measures every deployment has.", hasBreakdown:true,
        metrics:[
-        {label:"Revenue", value:money(412800), change:"+6.2%", changeColor:delta("up", LIME), hint:"vs previous "+rangeLabel,
+        {label:"Shifts worked", value:String(Math.round(2702*scale)), change:"+0.3%", changeColor:delta("up", LIME), hint:"vs previous "+rangeLabel,
          cardBg:LIME, cardBorder:LIME, ink:"var(--on-accent)", bars:limeBars([.4,.55,.44,.62,.5,.7,.6,.78,.68,1])},
-        {label:"Tasks completed", value:String(Math.round(126*scale)), change:"+4", changeColor:delta("up"), hint:"7 overdue",
+        {label:"Tasks completed", value:String(Math.round(118*scale)), change:"+6", changeColor:delta("up"), hint:"none overdue",
          cardBg:"var(--surface)", cardBorder:"var(--track)", ink:INK, bars:bars([.5,.6,.44,.7,.55,.75,.62,.8,.7,.9], LIME)},
-        {label:"Overdue tasks", value:String(Math.max(1, Math.round(11*Math.min(scale,1.4)))), change:"+3", changeColor:delta("down"), hint:"worse than before",
-         cardBg:"var(--surface)", cardBorder:"var(--bad-soft)", ink:INK, bars:bars([.3,.36,.3,.44,.4,.5,.46,.6,.7,.85], RED)},
-        {label:"Approvals waiting", value:String(approvals.filter(a => a.pending).length), change:"−1", changeColor:delta("up"), hint:"oldest 18m",
+        {label:"Attendance exceptions", value:String(Math.max(1, Math.round(10*Math.min(scale,1.4)))), change:"−6", changeColor:delta("up"), hint:"fewer than before",
+         cardBg:"var(--surface)", cardBorder:"var(--track)", ink:INK, bars:bars([.8,.76,.7,.66,.6,.56,.5,.46,.4,.36], LIME)},
+        {label:"Approvals waiting", value:String(approvals.filter(a => a.pending).length), change:"−1", changeColor:delta("up"), hint:"oldest 2h",
          cardBg:"var(--surface)", cardBorder:"var(--track)", ink:INK, bars:bars([.4,.5,.44,.6,.5,.55,.48,.6,.5,.45], AMBER)}
        ],
        breakdown:[
-        {key:"Head office", value:money(214600), pct:"72%", color:LIME},
-        {key:"Ballincollig depot", value:money(156800), pct:"53%", color:"var(--track)"},
-        {key:"Mallow yard", value:money(41400), pct:"18%", color:"var(--track)"}
+        {key:"Dublin region", value:String(Math.round(1451*scale)) + " shifts", pct:"54%", color:LIME},
+        {key:"Leinster region", value:String(Math.round(681*scale)) + " shifts", pct:"25%", color:"var(--track)"},
+        {key:"Munster and West", value:String(Math.round(570*scale)) + " shifts", pct:"21%", color:"var(--track)"}
        ]},
-      {title:"site-visits", description:"Contributed by an installed module.", hasBreakdown:false,
+      {title:"rostering", description:"Contributed by the Rostering workspace.", hasBreakdown:false,
        metrics:[
-        {label:"Visits completed", value:String(Math.round(38*scale)), change:"+11%", changeColor:delta("up"), hint:"vs previous "+rangeLabel,
+        {label:"Cover found", value:String(Math.round(14*scale)), change:"+3", changeColor:delta("up"), hint:"vs previous "+rangeLabel,
          cardBg:"var(--surface)", cardBorder:"var(--track)", ink:INK, bars:bars([.4,.5,.6,.5,.66,.6,.72,.66,.8,.9], LIME)},
-        {label:"Unassigned", value:"1", change:"—", changeColor:delta("flat"), hint:"Thursday 09:00",
-         cardBg:"var(--surface)", cardBorder:"var(--warn-soft)", ink:INK, bars:bars([.2,.3,.2,.4,.3,.25,.2,.3,.25,.4], AMBER)},
-        {label:"Average duration", value:"1h 48m", change:"−6m", changeColor:delta("up"), hint:"across completed visits",
+        {label:"Open shifts", value:"5", change:"−2", changeColor:delta("up"), hint:"DC-05 tonight first",
+         cardBg:"var(--surface)", cardBorder:"var(--track)", ink:INK, bars:bars([.4,.36,.34,.3,.3,.26,.24,.24,.2,.2], AMBER)},
+        {label:"Time to fill", value:"1h 12m", change:"−34m", changeColor:delta("up"), hint:"from open to confirmed",
          cardBg:"var(--surface)", cardBorder:"var(--track)", ink:INK, bars:bars([.6,.55,.6,.5,.55,.48,.5,.46,.44,.4], LIME)},
-        {label:"Cancelled", value:String(Math.round(3*scale)), change:"+1", changeColor:delta("flat"), hint:"client-side",
+        {label:"Roster changes", value:String(Math.round(4*scale)), change:"+1", changeColor:delta("flat"), hint:"since version 2",
          cardBg:"var(--surface)", cardBorder:"var(--track)", ink:INK, bars:bars([.2,.24,.2,.3,.26,.34,.3,.4,.36,.5], AMBER)}
        ], breakdown:[]}
     ];
@@ -2784,24 +2832,23 @@ export default class PulseLogic extends DCLogic {
     const runBar = (state) => ({ok:"var(--accent)", partial:"var(--warn)", failed:"var(--bad)", idle:"var(--track)"})[state];
     const runs = (pattern) => pattern.map(p => ({bg:runBar(p), label:p}));
     const automations = [
-      {name:"Overdue invoice reminder", state:"live", stateBg:"var(--ok-soft)", stateColor:GREEN,
-       trigger:"schedule · daily 08:00", actions:[{label:"notify.email", border:"var(--track)", color:BODY},{label:"tasks.create", border:"var(--track)", color:BODY}],
-       lastRun:"Today 08:00", result:"ok", resultColor:GREEN, hasRuns:true, runSummary:"14 ok",
+      {name:"Cover finder", state:"live", stateBg:"var(--ok-soft)", stateColor:GREEN,
+       trigger:"event · rostering.shift.opened", actions:[{label:"roster.rank", border:"var(--track)", color:BODY},{label:"notify.inbox", border:"var(--track)", color:BODY}],
+       lastRun:"Today 06:50", result:"ok", resultColor:GREEN, hasRuns:true, runSummary:"14 ok",
        runs:runs(["ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok"])},
-      {name:"Approval routing over €10k", state:"live", stateBg:"var(--ok-soft)", stateColor:GREEN,
-       trigger:"event · core.approval.created", actions:[{label:"approvals.route", border:"var(--track)", color:BODY},{label:"notify.inbox", border:"var(--track)", color:BODY}],
-       lastRun:"Today 08:54", result:"ok", resultColor:GREEN, hasRuns:true, runSummary:"14 ok",
+      {name:"Overtime routing to a director", state:"live", stateBg:"var(--ok-soft)", stateColor:GREEN,
+       trigger:"event · attendance.exception.overtime", actions:[{label:"approvals.route", border:"var(--track)", color:BODY},{label:"notify.inbox", border:"var(--track)", color:BODY}],
+       lastRun:"Today 07:46", result:"ok", resultColor:GREEN, hasRuns:true, runSummary:"14 ok",
        runs:runs(["ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok"])},
-      {name:"Unassigned visit escalation", state:"live", stateBg:"var(--ok-soft)", stateColor:GREEN,
-       trigger:"event · site-visits.visit.created", actions:[{label:"notify.inbox", border:"var(--track)", color:BODY}],
-       lastRun:"Today 07:00", result:"ok", resultColor:GREEN, hasRuns:true, runSummary:"11 ok",
+      {name:"Certificate expiry check", state:"live", stateBg:"var(--ok-soft)", stateColor:GREEN,
+       trigger:"schedule · daily 07:15", actions:[{label:"training.flag", border:"var(--track)", color:BODY}],
+       lastRun:"Today 07:15", result:"ok", resultColor:GREEN, hasRuns:true, runSummary:"12 ok",
        runs:runs(["idle","idle","ok","ok","ok","ok","ok","ok","idle","ok","ok","ok","ok","ok"])},
-      {name:"Xero invoice sync", state:"live", stateBg:"var(--ok-soft)", stateColor:GREEN,
-       trigger:"schedule · hourly", actions:[{label:"xero.post", border:"var(--track)", color:BODY}],
-       lastRun:"Today 06:56", result:"148 posted", resultColor:GREEN, hasRuns:true, runSummary:"14 ok",
+      {name:"ID card clock import (simulated)", state:"live", stateBg:"var(--ok-soft)", stateColor:GREEN,
+       trigger:"schedule · daily 07:30", actions:[{label:"idcard.read", border:"var(--track)", color:BODY}],
+       lastRun:"Today 07:30", result:"178 matched", resultColor:GREEN, hasRuns:true, runSummary:"14 ok",
        runs:runs(["ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok"])}
     ];
-
     const health = [
       {label:"Events waiting", value:"12", hint:"oldest 4 minutes ago", color:INK, border:"var(--track)"},
       {label:"Being processed", value:"3", hint:"claimed by a worker", color:INK, border:"var(--track)"},
@@ -2811,34 +2858,34 @@ export default class PulseLogic extends DCLogic {
     /* Runs that did not finish clean. The demo has none: every routine is healthy. */
     const failures = [];
     const calls = [
-      {tool:"xero.invoices.post", status:"ok", ms:"1,204 ms", at:"02:14", tagBg:"var(--ok-soft)", tagColor:GREEN},
-      {tool:"whatsapp.messages.send", status:"ok", ms:"412 ms", at:"07:02", tagBg:"var(--ok-soft)", tagColor:GREEN},
-      {tool:"resend.email.send", status:"ok", ms:"286 ms", at:"08:00", tagBg:"var(--ok-soft)", tagColor:GREEN},
-      {tool:"resend.email.send", status:"ok", ms:"94 ms", at:"08:00", tagBg:"var(--ok-soft)", tagColor:GREEN},
-      {tool:"anthropic.messages", status:"ok", ms:"2,940 ms", at:"09:11", tagBg:"var(--ok-soft)", tagColor:GREEN}
+      {tool:"idcard.export.read", status:"ok", ms:"1,204 ms", at:"07:30", tagBg:"var(--ok-soft)", tagColor:GREEN},
+      {tool:"excel.timesheets.read", status:"ok", ms:"412 ms", at:"07:40", tagBg:"var(--ok-soft)", tagColor:GREEN},
+      {tool:"planet.export.read", status:"ok", ms:"286 ms", at:"07:45", tagBg:"var(--ok-soft)", tagColor:GREEN},
+      {tool:"m365.mail.read", status:"ok", ms:"94 ms", at:"07:45", tagBg:"var(--ok-soft)", tagColor:GREEN},
+      {tool:"anthropic.messages", status:"ok", ms:"2,940 ms", at:"07:48", tagBg:"var(--ok-soft)", tagColor:GREEN}
     ];
 
     const modules = [
       {label:"Pulse Core", id:"core", version:"0.1.0", state:"always installed", bg:"var(--surface)", border:"var(--track)",
        stateBg:"var(--track)", stateColor:BODY,
-       description:"People, organisations, locations, teams and the relationships between them — registered through the same contract a module uses.",
+       description:"Officers, sites, regions, teams and the relationships between them, registered through the same contract a module uses.",
        contributions:[{n:"31",k:"routes"},{n:"10",k:"nav items"},{n:"21",k:"events"},{n:"7",k:"predicates"},{n:"64",k:"permissions"}]},
-      {label:"Site visits", id:"site-visits", version:"1.0.0", state:"installed", bg:"var(--accent-faint)", border:"var(--accent-line)",
+      {label:"Rostering", id:"rostering", version:"1.0.0", state:"installed", bg:"var(--accent-faint)", border:"var(--accent-line)",
        stateBg:"var(--accent-soft)", stateColor:LIME,
-       description:"The fixture that proves the architecture holds: an entity with a real table, a predicate, two Helios tools, a metric, an event, a trigger, a page and a nav item. Not one line of core changes to install it.",
+       description:"Shifts, cover and roster versions: an entity with a real table, a predicate, two Helios tools, a metric, an event, a trigger, a page and a nav item. Not one line of core changes to install it.",
        contributions:[{n:"1",k:"entity"},{n:"2",k:"helios tools"},{n:"4",k:"metrics"},{n:"1",k:"predicate"},{n:"1",k:"trigger"}]},
       {label:"UI showcase", id:"ui-showcase", version:"0.1.0", state:"installed", bg:"var(--surface)", border:"var(--track)",
        stateBg:"var(--accent-soft)", stateColor:LIME,
        description:"Component sheet, directory and record fixtures used to review the primitives before they reach a client build.",
        contributions:[{n:"3",k:"pages"},{n:"1",k:"widget"},{n:"0",k:"tables"}]},
-      {label:"Wholesale", id:"wholesale", version:"—", state:"available", bg:"var(--surface-faint)", border:"var(--track)",
+      {label:"Client portal", id:"client-portal", version:"0.0.0", state:"available", bg:"var(--surface-faint)", border:"var(--track)",
        stateBg:"var(--track)", stateColor:FAINT,
-       description:"Orders, price lists, stock and purchase orders. One line in this client's config would add its pages, permissions, events and Helios tools.",
+       description:"Site reports and ad hoc requests for client contacts. One line in this client's config would add its pages, permissions, events and Helios tools.",
        contributions:[{n:"6",k:"entities"},{n:"9",k:"helios tools"},{n:"12",k:"events"}]}
     ];
 
 
-    const FEATURES = [["approvals","Approvals"],["automations","Automations"],["insights","Insights"],["customEntities","Custom entities"],["whatsapp","WhatsApp channel"],["composio","Composio actions"]];
+    const FEATURES = [["approvals","Approvals"],["automations","Automations"],["insights","Insights"],["customEntities","Custom entities"],["whatsapp","Teams channel"],["composio","Composio actions"]];
     const features = FEATURES.map(f => {
       const on = st.flags[f[0]];
 
@@ -2870,7 +2917,7 @@ export default class PulseLogic extends DCLogic {
         {title:"Review approvals waiting on you", meta:"Work · approvals", hint:"ACTION", glyph:"action",
           go: () => this.setState({page:"Work", queue:"mine"})},
         {title:themeAction, meta:"Appearance", hint:"ACTION", glyph:"action",
-          go: () => this.setState(p => p.theme === "light" ? {theme: p.darkTheme || this.props.theme || "harbour"} : {theme:"light", darkTheme:p.theme})},
+          go: () => this.setState(p => p.theme === "light" ? {theme: p.darkTheme || this.props.theme || "icts"} : {theme:"light", darkTheme:p.theme})},
         {title:"Open system health", meta:"Admin · modules and jobs", hint:"ACTION", glyph:"action",
           go: () => this.setState({page:"Settings"})}
       ]},
@@ -2968,15 +3015,15 @@ export default class PulseLogic extends DCLogic {
         {title:"New record", meta:"From a template", icon:ICONS.modules, go: () => this.setState({paletteOpen:false, query:"", page:"Records", newRecOpen:true, newRecName:"", newRecTemplate:"Field sheet"})}
       ],
       Dashboard: [
-        {title:"Sales", meta:"Pipeline and quotes", icon:ICONS.insights, go: jump("Dashboard", {aspect:"sales"})},
-        {title:"Cash", meta:"Owed, overdue, collected", icon:ICONS.navDash, go: jump("Dashboard", {aspect:"cash"})},
+        {title:"Coverage", meta:"Shifts staffed and open", icon:ICONS.insights, go: jump("Dashboard", {aspect:"coverage"})},
+        {title:"Payroll readiness", meta:"Lines verified across four sources", icon:ICONS.navDash, go: jump("Dashboard", {aspect:"payroll"})},
         {title:"Last 7 days", meta:"Shorten the range", icon:ICONS.autos, go: jump("Dashboard", {range:"7d"})},
         {title:"Edit metrics", meta:"Pick the five on top", icon:ICONS.dash, go: jump("Dashboard", {kpiEdit:true})}
       ],
       Agents: [
         {title:"Approvals awaiting you", meta:"Agents · approvals", icon:ICONS.approvals, go: jump("Agents", {agentsTab:"approvals"})},
-        {title:"Month-end close", meta:"Group of three agents", icon:ICONS.agents, go: jump("Agents", {agentId:"monthend", agentsTab:"agents"})},
-        {title:"Credit Control", meta:"Watches payment behaviour", icon:ICONS.agents, go: jump("Agents", {agentId:"credit", agentsTab:"agents"})},
+        {title:"Week 50 payroll", meta:"Group of three agents", icon:ICONS.agents, go: jump("Agents", {agentId:"week50", agentsTab:"agents"})},
+        {title:"Roster Assistant", meta:"Finds cover and checks the rules", icon:ICONS.agents, go: jump("Agents", {agentId:"roster", agentsTab:"agents"})},
         {title:"Build an agent", meta:"Start from a blank brief", icon:ICONS.modules, go: () => this.setState({paletteOpen:false, query:"", page:"Agents", builderOpen:true, builderMode:"new"})},
         {title:"Tools and grants", meta:"What agents may do", icon:ICONS.navAdmin, go: jump("Settings")}
       ],
@@ -3002,10 +3049,10 @@ export default class PulseLogic extends DCLogic {
     const FREQ = [
       {title:"Action inbox", count:"31×", icon:ICONS.inbox, go: jump("Home")},
       {title:"Approvals", count:"24×", icon:ICONS.approvals, go: jump("Agents", {agentsTab:"approvals"})},
-      {title:"Overdue invoices", count:"18×", icon:ICONS.insights, go: jump("Dashboard", {aspect:"cash"})},
-      {title:"Dunne & Sons Ltd", count:"12×", icon:ICONS.orgs, go: jump("Records", {recSection:"contacts", record:"org"})},
-      {title:"Month-end close", count:"9×", icon:ICONS.agents, go: jump("Agents", {agentId:"monthend"})},
-      {title:"Site visits", count:"7×", icon:ICONS.visits, go: jump("Work", {workSection:"schedules"})}
+      {title:"Coverage", count:"18×", icon:ICONS.insights, go: jump("Dashboard", {aspect:"coverage"})},
+      {title:"DC-05", count:"12×", icon:ICONS.orgs, go: jump("Records", {recSection:"contacts", record:"org"})},
+      {title:"Week 50 payroll", count:"9×", icon:ICONS.agents, go: jump("Agents", {agentId:"week50"})},
+      {title:"Calendar", count:"7×", icon:ICONS.visits, go: jump("Work", {workSection:"schedules"})}
     ];
     const JUMPS = [
       {title:"Home", icon:ICONS.navHome, go: jump("Home")},
@@ -3102,15 +3149,22 @@ export default class PulseLogic extends DCLogic {
       .concat(ASPECT_DEFS.map(a => boardItem(a.id, a.label, a.color)))
       .concat(st.extraFilters.map(name => boardItem(name, name, "var(--accent)")));
     const workItems = NAV.work.map(railItem);
+    /* ICTS: Performance and Business case close the Dashboards group; the Operations group
+       follows the locked Workspace group. */
+    const ictsItem = (n) => ({key:n.page, label:n.label, d: OPS_ICONS[n.icon] || ICONS.dash, count: (this.props.ictsCounts || {})[n.page] || "",
+      live:false, active: page === n.page, within:false, children:null, add:null, go: () => this.go(n.page)});
+    BI_PAGES.forEach(n => boards.push(ictsItem(n)));
+    const opsItems = OPS_PAGES.map(ictsItem);
     const side = {
       top: NAV.top.map(railItem), section: NAV.section,
       groups: [
         {key:"dashboards", title: NAV.section, items: boards,
           add: {label:"Add dashboard", go: () => this.go("Dashboard", {filterMenuOpen:true})}},
-        {key:"workspace", title: NAV.workTitle, items: workItems, add:null}
+        {key:"workspace", title: NAV.workTitle, items: workItems, add:null},
+        {key:"operations", title:"Operations", items: opsItems, add:null}
       ],
       // Every grouped row in rail order; views that look a page up by key read this.
-      dash: boards.concat(workItems),
+      dash: boards.concat(workItems, opsItems),
       // Changes whenever the highlight must move, so SideNav re-measures.
       activeKey: routeKey + ":" + (page === "Records" ? st.recSection : page === "Work" ? st.workSection : page === "Agents" ? st.agentsTab : page === "Dashboard" ? st.aspect : ""),
       hover: (key, label, e) => this.hover(key, label, "", e),
@@ -3125,6 +3179,8 @@ export default class PulseLogic extends DCLogic {
       : page === "Work" ? [NAV.workTitle, navLabel("Work"), workSec.label]
       : page === "Activity" ? [NAV.workTitle, navLabel("Activity")]
       : page === "Settings" ? ["Workspace", "Settings"]
+      : BI_PAGES.some(n => n.page === page) ? [NAV.section, ictsLabel(page)]
+      : isIctsPage(page) ? ["Operations", ictsLabel(page)]
       : null;
 
     const DIRS_ORDER = ["People","Organisations","Teams","Locations","Site visits"];
@@ -3152,6 +3208,10 @@ export default class PulseLogic extends DCLogic {
       contextNav = [];
       contextHint = "WORK · " + workSec.label.toUpperCase();
       searchHint = "Search " + workSec.label.toLowerCase();
+    } else if (isIctsPage(page)){
+      contextNav = [];
+      contextHint = "OPERATIONS · " + ictsLabel(page).toUpperCase();
+      searchHint = "Search " + ictsLabel(page).toLowerCase();
     } else if (page === "Home" || page === "Brief" || page === "Dashboard"){
       contextNav = [];
       contextHint = page === "Home" ? "HELIOS · " + openKeys.length + " WAITING"
@@ -3254,29 +3314,31 @@ export default class PulseLogic extends DCLogic {
       show: {
         inbox: st.widgets.indexOf("inbox") > -1, work: st.widgets.indexOf("work") > -1,
         activity: st.widgets.indexOf("activity") > -1, kpi: st.widgets.indexOf("kpi") > -1,
-        visits: st.widgets.indexOf("visits") > -1, brief: st.widgets.indexOf("brief") > -1
+        visits: st.widgets.indexOf("visits") > -1, brief: st.widgets.indexOf("brief") > -1,
+        ops: st.widgets.indexOf("ops") > -1
       },
+      removeOps: () => this.toggleIn("widgets", "ops"),
       removeBrief: () => this.toggleIn("widgets", "brief"),
       removeInbox: () => this.toggleIn("widgets", "inbox"),
       removeWork: () => this.toggleIn("widgets", "work"),
       removeActivity: () => this.toggleIn("widgets", "activity"),
       removeKpi: () => this.toggleIn("widgets", "kpi"),
       removeVisits: () => this.toggleIn("widgets", "visits"),
-      miniKpis: ["revenue","overdue","jobs","margin"].map(k => {
+      miniKpis: ["coverage","open","readiness","training"].map(k => {
         const d = KPI_DEFS[k];
         return {label:d.label, value:d.value, delta:d.delta, deltaColor: d.dir === "up" ? GREEN : RED};
       }),
       visitWidget: [
-        {title:"Boiler service · Casey Builders", when:"Wed 09:00", dot:LIME},
-        {title:"Pre-install survey · Ó Riain", when:"Wed 14:00", dot:LIME},
-        {title:"Depot check · Ballincollig", when:"Thu 09:00", dot:AMBER}
+        {title:"Night shift · DC-05", when:"Wed 19:00", dot:AMBER},
+        {title:"Ad hoc night · DC-02", when:"Thu 19:00", dot:AMBER},
+        {title:"Night shift · AV-01", when:"Fri 19:00", dot:LIME}
       ],
 
       /* dashboard */
       isDashboard: page === "Dashboard",
       metricsAspect: st.aspect,
       kpiKeys: st.kpiKeys,
-      dashTitle: "Kilbride Group · " + areaLabel,
+      dashTitle: "ICTS Ireland · " + areaLabel,
       kpiEdit: st.kpiEdit,
       toggleKpiEdit: () => this.setState(prev => ({kpiEdit: !prev.kpiEdit})),
       kpiEditLabel: st.kpiEdit ? "Done" : "Edit KPIs",
@@ -3322,7 +3384,7 @@ export default class PulseLogic extends DCLogic {
       }))),
       area: (() => {
         const a = ASPECT_DEFS.find(x => x.id === st.aspect) || synthesizeCustomArea(st.aspect);
-        if (!a) return {title: st.aspect, description:"Custom filter — no metrics registered against it yet.",
+        if (!a) return {title: st.aspect, description:"Custom filter, no metrics registered against it yet.",
           owner:"CUSTOM", color:"var(--accent)", metrics:[], chart:[], chartTitle:"No series", chartUnit:"",
           splitTitle:"No breakdown", split:[], tableCols:["Name","Value","Change","Note"], table:[]};
         const isCustom = !ASPECT_DEFS.find(x => x.id === st.aspect);
@@ -3354,7 +3416,7 @@ export default class PulseLogic extends DCLogic {
           /* Structure follows the shape of the data. A trend aspect leads with
              one hero metric and a tall chart; a ranking or funnel aspect is
              short, so its metrics stay equal and the two cards share the row
-             evenly — that is what keeps the second row from leaving a hole. */
+             evenly, that is what keeps the second row from leaving a hole. */
           metricGrid: (a.kind === "columns" || a.kind === "area")
             ? "display:grid;grid-template-columns:1.7fr 1fr 1fr 1fr;gap:12px;align-items:stretch"
             : a.kind === "dots"
@@ -3365,7 +3427,7 @@ export default class PulseLogic extends DCLogic {
             : a.kind === "stacked"
               ? "display:grid;grid-template-columns:1.35fr 1fr;gap:12px;margin-top:12px;align-items:stretch"
               : "display:grid;grid-template-columns:1.6fr 1fr;gap:12px;margin-top:12px;align-items:stretch",
-          /* The footer totals the rows it sits under — parsed from the row
+          /* The footer totals the rows it sits under, parsed from the row
              values themselves, so it can never drift into quoting an
              unrelated metric. Euro rows total in euro, counts in counts. */
           splitUnit: (() => {
@@ -3374,7 +3436,7 @@ export default class PulseLogic extends DCLogic {
           })(),
           splitFootLabel: "TOTAL",
           splitFootValue: (() => {
-            if (!a.split.length) return "—";
+            if (!a.split.length) return "-";
             const raw = a.split.map(r => String(r[1]));
             const euro = /€/.test(raw[0]);
             const nums = raw.map(v => {
@@ -3513,7 +3575,7 @@ export default class PulseLogic extends DCLogic {
           stateColor: running ? LIME : "var(--faint)",
           display: st.timerPreset ? String(st.timerPreset).padStart(2, "0") + ":00" : "00:00",
           ringColor: running ? LIME : "var(--border)",
-          /* A second, inset ring — it turns slowly while the timer runs. */
+          /* A second, inset ring, it turns slowly while the timer runs. */
           innerRingStyle: "position:absolute;inset:9px;border-radius:50%;border:1px solid "
             + (running ? LIME : "var(--border)") + ";opacity:" + (running ? ".8" : ".45"),
           title: task || "No task started",
@@ -3530,7 +3592,7 @@ export default class PulseLogic extends DCLogic {
           buttonLabel: running ? "Pause" : "Start",
           buttonIcon: running ? "M9 5.5v13 M15 5.5v13" : "M7 4.5v15l13-7.5-13-7.5Z",
           toggle: () => this.setState(prev => ({timerRunning: !prev.timerRunning,
-            timerTask: prev.timerTask || "Chase INV-10428 — Dunne & Sons",
+            timerTask: prev.timerTask || "Confirm cover for DC-05 tonight",
             timerPreset: prev.timerPreset || 25})),
           reset: () => this.setState({timerRunning:false, timerTask:null, timerPreset:null}),
           complete: () => this.setState({timerRunning:false, timerTask:null})
@@ -3638,7 +3700,7 @@ export default class PulseLogic extends DCLogic {
       }),
       scheduleWeek: ["MON","TUE","WED","THU","FRI","SAT","SUN"].map((d, i) => {
         const n = [3, 3, 3, 4, 4, 0, 1][i];
-        return {label:d, count: n ? String(n) : "—",
+        return {label:d, count: n ? String(n) : "-",
           cellStyle: "margin-top:7px;height:44px;border-radius:var(--r-md,14px);display:flex;align-items:center;justify-content:center;"
             + "font-family:" + MONO + ";font-size:13px;"
             + (i === 1 ? "background:var(--accent-fill,var(--accent));color:var(--on-accent);box-shadow:var(--accent-glow,none);font-weight:500"
@@ -3646,9 +3708,9 @@ export default class PulseLogic extends DCLogic {
                    : "background:none;border:1px dashed var(--border);color:" + FAINT)};
       }),
       scheduleNext: [
-        {name:"Morning briefing", when:"Tomorrow 07:00", dot:LIME},
-        {name:"Overdue invoice reminder", when:"Tomorrow 08:00", dot:LIME},
-        {name:"Weekly stock check", when:"Thu 09:00", dot:AMBER}
+        {name:"Operations briefing", when:"Tomorrow 07:00", dot:LIME},
+        {name:"ID card clock import", when:"Tomorrow 07:30", dot:LIME},
+        {name:"Payroll cut-off", when:"Thu 12:00", dot:AMBER}
       ],
 
       /* home widget board */
@@ -3776,13 +3838,13 @@ export default class PulseLogic extends DCLogic {
       miniRecent: st.thread.length > 0 ? [{title: (st.thread.find(m => m.role === "user") || {}).text || "Recent conversation",
         date: new Date().toLocaleDateString("en-GB"), open: () => this.setState({page:"Home", miniOpen:false})}] : [],
       miniEmpty: st.miniThread.length === 0,
-      miniGreeting: (() => { const h = new Date().getHours();
-        const g = h < 5 ? "Still up" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : h < 22 ? "Good evening" : "Still going";
-        return g + ", Martin"; })(),
+      miniGreeting: (() => { const h = dublinHour();
+        const g = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+        return g + ", Alan"; })(),
       miniSuggestions: [
-        {label:"What changed today?", run:() => this.askMini("What changed today?")},
-        {label:"What needs my decision?", run:() => this.askMini("What needs my decision?")},
-        {label:"Draft a chase for the worst account", run:() => this.askMini("Draft chase emails")}
+        {label:"How is coverage this week?", run:() => this.askMini("How is coverage this week?")},
+        {label:"What needs my approval?", run:() => this.askMini("What needs my approval?")},
+        {label:"Show payroll readiness", run:() => this.askMini("Show payroll readiness")}
       ],
       miniWorkSections: (() => {
         const openTasks = WORK_TASKS.filter(t => t.status !== "Done").slice(0, 4);
@@ -3806,9 +3868,9 @@ export default class PulseLogic extends DCLogic {
           {num:"03", title:"Notifications", icon:"M12 4a5.5 5.5 0 0 0-5.5 5.5v3.2L5 16h14l-1.5-3.3V9.5A5.5 5.5 0 0 0 12 4Z M9.8 19a2.2 2.2 0 0 0 4.4 0",
             statusText:"12 unread", statusColor:"#6ad0f0", open:notifsOpen, toggle:toggle("notifications"),
             isEmpty:false, emptyText:"",
-            rows:[{isCheck:false, title:"148 invoices posted to Xero overnight", hasTag:false},
-              {isCheck:false, title:"Aoife raised a €14,280 approval", hasTag:false},
-              {isCheck:false, title:"3 accounts moved off Standard rate", hasTag:false}],
+            rows:[{isCheck:false, title:"Tuesday's ID card clocks matched: 10 exceptions listed", hasTag:false},
+              {isCheck:false, title:"Seán Murphy's overtime routed to you", hasTag:false},
+              {isCheck:false, title:"Site timesheets in for 12 of 13 sites", hasTag:false}],
             hasLink:true, linkLabel:"All notifications", linkGo: () => this.setState({showNotifs:true, miniOpen:false}),
             wrapStyle: "background:var(--surface);border:1px solid var(--border);border-radius:var(--card-r,18px);overflow:hidden"}
         ];
@@ -3831,11 +3893,11 @@ export default class PulseLogic extends DCLogic {
       closeBuilder: () => { clearInterval(this._trainTimer); this.setState({builderOpen:false, training:false}); },
       openBuilder: () => this.setState({page:"Agents", builderOpen:true, builderMode:"new", trained:false, training:false, trainPhase:0, briefThread:[], briefDraft:"", briefPicks:{}, tuneThread:[], tuneDraft:"", sysPrompt:undefined,
         agentSpec:{name:"", shape:"crown-pebble", tint:"#191c1f", persona:"", personality:"Straight-talking",
-               answer:"Short answers", context:["Organisations","Tasks"], skills:["Search records","Summarise activity"], tasks:[]}}),
+               answer:"Short answers", context:["Sites","Shifts"], skills:["Search records","Summarise activity"], tasks:[]}}),
       openBuilderForAgent: () => this.setState({builderOpen:true, builderMode:"tune", trained:true, training:false, trainPhase:0, briefThread:[], briefDraft:"", briefPicks:{}, tuneThread:[], tuneDraft:"", sysPrompt:undefined,
         agentSpec:{name:activeAgent.name, shape:activeAgent.shape || "crown-pebble", tint:activeAgent.tint || "#191c1f",
                persona:activeAgent.role, personality:"Straight-talking", answer:"Short answers",
-               context:["Organisations","Tasks","Invoices"], skills:["Search records","Summarise activity","Draft email"], tasks:[]}}),
+               context:["Sites","Shifts","Pay lines"], skills:["Search records","Summarise activity","Draft reply"], tasks:[]}}),
       draftAgent: {name:st.agentSpec.name, persona:st.agentSpec.persona,
         shape:st.agentSpec.shape, tint:st.agentSpec.tint, state:"working",
         shapeLabel: (FACE_SHAPES.find(s => s[0] === st.agentSpec.shape) || FACE_SHAPES[0])[1]},
@@ -3860,7 +3922,7 @@ export default class PulseLogic extends DCLogic {
       tuneCount: (st.tuneThread || []).filter(m => m.role === "you").length,
       tuneCountLabel: (st.tuneThread || []).filter(m => m.role === "you").length + " change"
         + ((st.tuneThread || []).filter(m => m.role === "you").length === 1 ? "" : "s"),
-      /* Concrete starting points beat an instruction paragraph — one tap writes
+      /* Concrete starting points beat an instruction paragraph, one tap writes
          the line into the prompt the same way typing it would. */
       quickTunes: [
         "Always name the account in the first line",
@@ -3905,7 +3967,7 @@ export default class PulseLogic extends DCLogic {
       }),
       personalities: PERSONALITIES.map(p => ({label:p, style:chip(st.agentSpec.personality === p), pick: () => this.setSpec({personality:p})})),
       answerStyles: ANSWER_STYLES.map(a => ({label:a, style:chip(st.agentSpec.answer === a), pick: () => this.setSpec({answer:a})})),
-      /* ---- skills: every registered tool in one list. Context is not a choice —
+      /* ---- skills: every registered tool in one list. Context is not a choice,
          an agent reads the whole ontology, and anything with an effect still
          waits for a yes, so grouping by effect earned nothing here. ---- */
       skills: SKILL_DEFS.map(d => {
@@ -4006,7 +4068,7 @@ export default class PulseLogic extends DCLogic {
             thread:[{kind:"stamp", text:"Just now"},
               {kind:"agent", text: prev.trained
                 ? "trained and ready. i read the ontology and wrote my own prompt from it. what should i pick up first?"
-                : "created. i have no context yet — train me from the ontology and i'll be useful."}]}].concat(prev.agents)};
+                : "created. i have no context yet, train me from the ontology and i'll be useful."}]}].concat(prev.agents)};
       }),
       approvalsEmpty: approvals.length === 0,
       approvalsEmptyTitle: st.approvalFilter === "Decided" ? "Nothing decided yet"
@@ -4114,8 +4176,8 @@ export default class PulseLogic extends DCLogic {
         const live = st.agents.filter(a => a.state === "working" || a.state === "thinking").length;
         return (live ? live + " AGENTS RUNNING" : "NO AGENTS RUNNING") + " · SYNCED 2 MIN AGO";
       })(),
-      homeSubline: "Ask about any record, job or number you can see.",
-      approvalsPill: openKeys.length + " APPROVALS · €48,120 HELD",
+      homeSubline: "Here's your operations briefing for today.",
+      approvalsPill: openKeys.length + " waiting on you · payroll batch in preparation",
       showApprovalNote: openKeys.length > 0 && !st.approvalNoteHidden,
       dismissApprovalNote: () => this.setState({approvalNoteHidden:true}),
       /* Home canvas: a decorative layer the user can switch, scoped to the
@@ -4206,26 +4268,13 @@ export default class PulseLogic extends DCLogic {
           swatch: "width:15px;height:15px;flex:none;border-radius:6px;border:1px solid " + (on ? "var(--accent-line)" : "var(--border)") + ";background:" + o[2],
           pick: () => this.setState({homeBg:o[0]})};
       }),
+      /* "Good morning, Alan": Home prints the prefix, then the name. Morning, afternoon or
+         evening by the clock in Dublin. */
       greetingPrefix: (() => {
-        const h = new Date().getHours();
-        const pool = h < 5 ? ["Still up","Burning the midnight oil"]
-          : h < 12 ? ["Good morning","Rise and grind","Morning"]
-          : h < 17 ? ["Good afternoon","Afternoon"]
-          : h < 22 ? ["Good evening","Evening"]
-          : ["Still going","Night owl mode"];
-        // A goofy one about 1 in 5 times, otherwise the plain greeting — picked
-        // once per hour and cached, so it doesn't flip on every re-render.
-        const goofy = ["Top of the morning","Look who it is","Well if it isn't"];
-        const bucket = Math.floor(Date.now() / 3600000);
-        if (this._greetBucket !== bucket) {
-          this._greetBucket = bucket;
-          const useGoofy = bucket % 5 === 0;
-          const list = useGoofy ? pool.concat(goofy) : pool;
-          this._greetPick = list[Math.floor(Math.random() * list.length)];
-        }
-        return this._greetPick;
+        const h = dublinHour();
+        return (h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening") + ",";
       })(),
-      greetingName: "Martin",
+      greetingName: "Alan",
       enterSettings: (e) => this.hover("__settings", "Settings", "", e),
       leaveSettings: () => this.unhover("__settings"),
       // Always mounted: the resting state is the visible one, so the reveal is a
@@ -4245,7 +4294,15 @@ export default class PulseLogic extends DCLogic {
           approved: sync && sync.approval ? Object.assign({}, prev.approved, {[sync.approval]: true}) : prev.approved
         })),
         ask: (q) => this.ask(q),
-        openApproval: (id) => this.setState({workDoc:id, workDocTab:"work"}),
+        // "go:Attendance:shiftId=sh-dc-03-1d0" opens an ICTS workspace on one record; anything else is an approval id.
+        openApproval: (id) => {
+          if (String(id).indexOf("go:") === 0){
+            const parts = String(id).split(":"), focus = {};
+            (parts[2] || "").split("&").filter(Boolean).forEach(kv => { const i = kv.indexOf("="); focus[kv.slice(0, i)] = kv.slice(i + 1); });
+            return this.go(parts[1], Object.keys(focus).length ? {focus} : undefined);
+          }
+          this.setState({workDoc:id, workDocTab:"work"});
+        },
         show: () => this.go("Brief"),
         listen: () => { this.setState({briefingAutoplay:true}); this.go("Brief"); },
         autoplay: !!st.briefingAutoplay,
@@ -4280,34 +4337,36 @@ export default class PulseLogic extends DCLogic {
           confirmSummary: m.confirmSummary || "",
           confirmHash: "sha256 a4f19c…",
           hasActions: done && m.confirm !== true && !!m.actions,
-          actions:(m.actions || []).map(a => ({label:a[0], bg:a[1] ? LIME : "none", color:a[1] ? "var(--on-accent)" : "var(--ink)", border:a[1] ? LIME : "var(--border)", run:() => this.ask(a[0])}))
+          actions:(m.actions || []).map(a => ({label:a[0], bg:a[1] ? LIME : "none", color:a[1] ? "var(--on-accent)" : "var(--ink)", border:a[1] ? LIME : "var(--border)", run: a[2] ? () => this.go(a[2].page, a[2].focus ? {focus:a[2].focus} : undefined) : () => this.ask(a[0])}))
         };
       }),
       suggestions: [
-        {label:"Which organisations are over their limit?", run:() => this.ask("Which organisations are over their credit limit?")},
-        {label:"What is overdue in my work?", run:() => this.ask("Summarise the tasks running late")},
-        {label:"What visits are booked this week?", run:() => this.ask("What site visits are booked this week?")}
+        {label:"How is coverage this week?", run:() => this.ask("How is coverage this week?")},
+        {label:"What needs my approval?", run:() => this.ask("What needs my approval?")},
+        {label:"Show payroll readiness", run:() => this.ask("Show payroll readiness")}
       ],
       activity: [
-        {who:"Aoife Nolan", what:"raised purchase order PO-4471", event:"core.approval.created", when:"18m", dot:LIME},
-        {who:"Helios", what:"flagged Dunne & Sons payment behaviour", event:"core.notification.created", when:"2h", dot:AMBER},
-        {who:"Tom Walsh", what:"created a depot stock check visit", event:"site-visits.visit.created", when:"Yesterday", dot:NEUTRAL},
-        {who:"Overdue reminder", what:"sent 6 reminders", event:"core.automation.completed", when:"08:00", dot:LIME},
-        {who:"Ops Watchdog", what:"renewed the Xero connection", event:"core.integration.renewed", when:"02:14", dot:LIME}
+        {who:"Helios", what:"routed Seán Murphy's overtime to you", event:"core.approval.created", when:"15m", dot:LIME},
+        {who:"Payroll Verification Agent", what:"verified 162 of 172 week 50 lines", event:"payroll.lines.verified", when:"07:48", dot:LIME},
+        {who:"Attendance Reconciliation Agent", what:"listed 10 exceptions with evidence", event:"attendance.import.completed", when:"07:35", dot:AMBER},
+        {who:"Ciara Doyle", what:"opened DC-05 Wednesday night", event:"rostering.shift.amended", when:"06:41", dot:NEUTRAL},
+        {who:"Roster Assistant", what:"ranked 18 relief officers for DC-05", event:"rostering.cover.proposed", when:"06:50", dot:LIME}
       ],
       deployment: [
-        {k:"Client", v:"kilbride", font:MONO},
-        {k:"App name", v:"Kilbride Group Operations", font:"inherit"},
+        {k:"Client", v:"icts-ireland", font:MONO},
+        {k:"App name", v:"ICTS Ireland Operations", font:"inherit"},
         {k:"Accent", v:"oklch(0.86 0.19 118)", font:MONO},
-        {k:"Terminology", v:"organisation → Merchant", font:"inherit"},
+        {k:"Terminology", v:"person → Officer", font:"inherit"},
         {k:"Locale", v:"EUR · Europe/Dublin", font:"inherit"},
-        {k:"Helios channels", v:"home, whatsapp", font:MONO}
+        {k:"Helios channels", v:"home, teams (simulated)", font:MONO}
       ],
       roles: [
-        {name:"Owner", grants:"all core permissions + site-visits:*", scope:"all", users:"1"},
-        {name:"Accounts", grants:"core:organisation:*, core:approval:decide, core:task:*", scope:"all", users:"3"},
-        {name:"Installer", grants:"core:task:view, core:task:update, site-visits:visit:*", scope:"own", users:"9"},
-        {name:"Counter staff", grants:"core:person:view, core:organisation:view", scope:"location", users:"6"}
+        {name:"Director of Operations", grants:"payroll:approve, roster:edit, attendance:resolve", scope:"all", users:"1"},
+        {name:"Roster Administrator", grants:"roster:edit, attendance:resolve", scope:"all", users:"1"},
+        {name:"Payroll Administrator", grants:"pay:view, payroll:prepare", scope:"all", users:"1"},
+        {name:"HR Administrator", grants:"hr:cases, hr:confidential, training:view", scope:"all", users:"1"},
+        {name:"Training Administrator", grants:"training:records", scope:"all", users:"1"},
+        {name:"Managing Director", grants:"payroll:approve, hr:confidential", scope:"all", users:"1"}
       ],
       paletteOpen: st.paletteOpen, showNotifs: st.showNotifs, query: st.query, draft: st.draft,
       noResults: results.length === 0,
@@ -4355,7 +4414,7 @@ export default class PulseLogic extends DCLogic {
         + (st.theme === "light" ? "transform:rotate(80deg) scale(.55);opacity:0" : "transform:none;opacity:1"),
       // Back from light returns to whichever dark theme you were on, not the base "dark".
       toggleTheme: () => this.setState(p => p.theme === "light"
-        ? {theme: p.darkTheme || this.props.theme || "harbour"}
+        ? {theme: p.darkTheme || this.props.theme || "icts"}
         : {theme: "light", darkTheme: p.theme}),
       toggleNotifs: () => this.setState({showNotifs:!st.showNotifs}),
       /* The top-bar island acts on the same inbox and approvals as Home, Briefing
@@ -4376,7 +4435,7 @@ export default class PulseLogic extends DCLogic {
         ask: (q) => { this.setState({showNotifs:false}); this.ask(q); }
       },
       /* Home: the widget rail steps away once a conversation starts, so the
-         thread gets the full width — brought back on demand, not automatically. */
+         thread gets the full width, brought back on demand, not automatically. */
       showRail: st.thread.length === 0 || st.chatRailPinned,
       toggleChatRail: () => this.setState(prev => ({chatRailPinned: !prev.chatRailPinned})),
       chatRailLabel: st.chatRailPinned ? "Hide widgets" : "Widgets",
@@ -4394,12 +4453,12 @@ export default class PulseLogic extends DCLogic {
         {label:"Agents", icon:ICONS.navAgents, go: () => this.setState({page:"Agents"})}
       ],
       composerPrompts: [
-        {label:"Chase the three invoices past 60 days", tag:"CASH", icon:ICONS.insights,
-          run: () => this.ask("Chase the three invoices past 60 days")},
-        {label:"What posted to Xero overnight?", tag:"HEALTH", icon:ICONS.health,
-          run: () => this.ask("What posted to Xero overnight?")},
-        {label:"Who should cover tomorrow's Ballincollig visit?", tag:"WORK", icon:ICONS.visits,
-          run: () => this.ask("Who should cover tomorrow's Ballincollig visit?")}
+        {label:"How is coverage this week?", tag:"COVERAGE", icon:ICONS.visits,
+          run: () => this.ask("How is coverage this week?")},
+        {label:"What needs my approval?", tag:"APPROVALS", icon:ICONS.approvals,
+          run: () => this.ask("What needs my approval?")},
+        {label:"Show payroll readiness", tag:"PAYROLL", icon:ICONS.insights,
+          run: () => this.ask("Show payroll readiness")}
       ].map((p, i) => Object.assign(p, {
         rowStyle: "display:flex;align-items:center;gap:13px;width:100%;padding:10px 14px;background:none;border:0;"
           + (i ? "border-top:1px solid var(--border);" : "")
@@ -4415,7 +4474,10 @@ export default class PulseLogic extends DCLogic {
       composerWidthStyle: "width:100%;margin:0 auto;"
         + "max-width:" + (st.thread.length ? (st.chatRailPinned ? "760px" : "880px") : "600px") + ";"
         + "transition:max-width .38s var(--ease)",
-      goSettings: () => this.go("Settings")
+      goSettings: () => this.go("Settings"),
+      /* ICTS workspaces: which one is open, and a way for any view to navigate. */
+      ictsPage: isIctsPage(page) ? page : null,
+      goPage: (p, extra) => this.go(p, extra)
     };
   }
 }

@@ -1,0 +1,15 @@
+/* ICTS workspaces: shared layout helpers. Theme tokens only, no vw/vh, no width media queries. */
+.icts-page{animation:fadeIn .25s var(--ease) both}
+@media (prefers-reduced-motion: reduce){.icts-page{animation:none}}
+.icts-sim{font-size:11px}
+.icts-agentline{display:flex;align-items:flex-start;gap:12px;padding:14px 16px;border-radius:var(--r-md,14px);background:var(--accent-faint);border:1px solid var(--accent-line)}
+.icts-agentline-body{flex:1;min-width:0}
+.icts-agentline-who{font-size:12px;font-weight:600;color:var(--dim)}
+.icts-agentline-text{margin-top:2px;font-size:13.5px;line-height:1.5;color:var(--body)}
+.icts-agentline-act{flex:none;display:flex;gap:8px;align-self:center}
+.icts-who-txt{display:flex;flex-direction:column;min-width:0}
+.icts-who-txt b{font-weight:600;color:var(--ink);font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icts-who-txt small{font-size:12px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icts-fact{display:flex;justify-content:space-between;gap:16px;padding:7px 0;font-size:13px}
+.icts-fact span{color:var(--dim)}
+.icts-fact b{font-weight:600;color:var(--ink);text-align:right}

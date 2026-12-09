@@ -1,4 +1,8 @@
+import { useEffect, useRef, useState } from "react";
 import { Seg } from "../components/ui";
+import { ROLES, setRole, useRole } from "../icts/store";
+import { goTo } from "../icts/nav";
+import type { RoleId } from "../icts/model";
 import { usePersist } from "../components/usePersist";
 import type { Ev } from "./pages/work/calendar/model";
 import * as M from "./topbar/model";
@@ -29,20 +33,61 @@ function useStatus() {
 
 const WORD: Record<M.Mode, string> = { available: "Available", focus: "Focus", away: "Away" };
 
-/** Avatar, name and role. The dot on the avatar is your status. */
+/** Avatar, name and role. The dot on the avatar is your status. Pressing it opens the
+    workspace switcher: the six ICTS HQ roles, each landing on its own home. */
 export function MeRow() {
   const { status } = useStatus();
+  const role = useRole();
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
+    };
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("pointerdown", away);
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("pointerdown", away);
+      window.removeEventListener("keydown", key);
+    };
+  }, [open]);
+  const pick = (id: RoleId) => {
+    setOpen(false);
+    if (id === role.id) return;
+    setRole(id);
+    const r = ROLES.find((x) => x.id === id);
+    if (r) goTo(r.home);
+  };
   return (
-    <div className="me-row">
-      <div className={"me-avatar is-" + status.mode} title={WORD[status.mode]}>
-        {M.ME.initials}
-      </div>
-      <div className="me-who">
-        <div className="me-name">{M.ME.name}</div>
-        <div className="me-role">
-          {M.ME.org} · {M.ME.role}
+    <div className="me-switch" ref={box}>
+      <button type="button" className="me-row is-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} title="Switch workspace">
+        <div className={"me-avatar is-" + status.mode} title={WORD[status.mode]}>
+          {role.initials}
         </div>
-      </div>
+        <div className="me-who">
+          <div className="me-name">{role.person}</div>
+          <div className="me-role">ICTS Ireland · {role.title}</div>
+        </div>
+        <svg className="me-caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M7 14.5 12 9.5l5 5" />
+        </svg>
+      </button>
+      {open && (
+        <div className="me-roles" role="menu" aria-label="Switch workspace">
+          <div className="me-roles-head">View the platform as</div>
+          {ROLES.map((r, i) => (
+            <button key={r.id} type="button" role="menuitemradio" aria-checked={r.id === role.id} className={"me-role-item" + (r.id === role.id ? " is-on" : "")} style={{ ["--i" as string]: i }} onClick={() => pick(r.id)}>
+              <span className="me-role-av">{r.initials}</span>
+              <span className="me-role-txt">
+                <span className="me-role-t">{r.title}</span>
+                <span className="me-role-s">{r.person} · {r.blurb}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -69,9 +114,10 @@ export function MeStatus() {
 /** The collapsed rail's avatar, with the same status dot. */
 export function MeMini() {
   const { status } = useStatus();
+  const role = useRole();
   return (
-    <div className={"me-avatar is-mini is-" + status.mode} title={M.ME.name + ", " + WORD[status.mode]}>
-      {M.ME.initials}
+    <div className={"me-avatar is-mini is-" + status.mode} title={role.person + ", " + WORD[status.mode]}>
+      {role.initials}
     </div>
   );
 }

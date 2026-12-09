@@ -126,7 +126,7 @@ export default function Brief({ v }: { v: any }) {
               <span>{D.readMins} min read</span>
             </div>
             <h1 className="bf-hello">
-              Good morning <b>{owner}</b>
+              Good morning, <b>{owner}</b>.
             </h1>
             <p className="bf-headline" data-say="headline" data-said={said("headline")}>
               <span>{fill(D.headline)}</span>

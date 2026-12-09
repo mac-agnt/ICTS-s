@@ -163,7 +163,7 @@ export default function Development({ a, color, series }: AreaProps) {
                     </span>
                     <div className="ma-rel-card">
                       <b>{m.name}</b>
-                      <small>{avail ? m.adds : (m.version === "—" ? "1.0.0" : m.version) + " · " + m.adds}</small>
+                      <small>{avail ? m.adds : (m.version === "-" ? "1.0.0" : m.version) + " · " + m.adds}</small>
                       {avail ? (
                         <Btn size="sm" variant="secondary" onClick={install} disabled={installing === "busy"}>
                           {installing === "busy" ? "Installing…" : "Install"}

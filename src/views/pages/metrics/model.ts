@@ -161,7 +161,7 @@ export function activity(a: Aspect, weeks = 26): Grid {
   const mix = [
     { label: "0", n: flat.filter((c) => c.v === 0).length },
     ...[0, 1, 2, 3].map((i) => ({
-      label: i === 3 ? edges[3] + 1 + "+" : edges[i] + 1 + "–" + edges[i + 1],
+      label: i === 3 ? edges[3] + 1 + "+" : edges[i] + 1 + "-" + edges[i + 1],
       n: flat.filter((c) => c.v > edges[i] && c.v <= edges[i + 1]).length,
     })),
   ];
