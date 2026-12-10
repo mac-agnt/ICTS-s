@@ -188,6 +188,20 @@ export function submitLines(personIds: string[]) {
       detail: lines.length === 1 ? lines[0].person.name + ", " + (lines[0].verifiedMins / 60) + " h" : lines.length + " verified lines" });
   });
 }
+/** The Payroll Verification Agent queues lines that passed every automated check for the
+    one human review left: final approval. It only queues; it never approves or pays. */
+export function agentSubmit(personIds: string[], agent = "Payroll Verification Agent") {
+  write((db) => {
+    const lines = payLines(db).filter((l) => personIds.includes(l.person.id) && l.status === "Verified");
+    if (!lines.length) return db;
+    const pay = { ...db.pay };
+    lines.forEach((l) => (pay[l.person.id] = { status: "submitted", by: agent, at: stampAt(db), mins: l.verifiedMins }));
+    const next: Db = { ...db, pay, batch: { ...db.batch, status: "Awaiting final approval", submittedBy: agent, submittedAt: stampAt(db) } };
+    return withAudit(next, { actor: agent, actorKind: "agent", module: "Payroll", action: "Queued verified line for final approval", target: db.batch.id,
+      detail: lines.map((l) => l.person.name + ", " + hrs1(l.verifiedMins) + " h").join("; ") + ". Roster, ID card, timesheet and Planet all agree." });
+  });
+}
+const hrs1 = (m: number) => (m / 60).toFixed(2).replace(/\.?0+$/, "");
 export function approveLines(personIds: string[]) {
   write((db) => {
     const role = roleOf(db.role);
@@ -246,10 +260,10 @@ const nextCut = (db: Db) => {
 export const nextClockCut = () => nextCut(getDb());
 
 /** Run a simulated import. Returns the run so the caller can show what happened. */
-export function runImport(source: IntegrationId, opts: { cutoff?: number } = {}): ImportRun | null {
+export function runImport(source: IntegrationId, opts: { cutoff?: number; by?: string } = {}): ImportRun | null {
   let run: ImportRun | null = null;
   write((db) => {
-    const who = me(db);
+    const who = opts.by || me(db);
     const id = "im-" + source + "-" + db.seq;
     let next: Db = db;
     if (source === "idcard") {

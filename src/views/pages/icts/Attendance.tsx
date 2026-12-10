@@ -7,6 +7,7 @@ import { ISSUE_TEXT, dayLabel, hhmm, stamp, type ImportRun } from "../../../icts
 import { attendance, exceptions, resolvedRows, type AttRow } from "../../../icts/derive";
 import { getDb, resolveUnmatched, runImport, useIcts, useRole } from "../../../icts/store";
 import { useFocus } from "../../../icts/nav";
+import { usePersist } from "../../../components/usePersist";
 import { Btn, Card, Chip, Empty, PageHead, SearchField, Seg } from "../../../components/ui";
 import { PersonCell, SimBadge } from "./shared";
 import { ATT_LABEL, ATT_TONE, age, cls } from "./payroll/common";
@@ -86,9 +87,10 @@ function Unmatched() {
 export default function Attendance() {
   const db = useIcts();
   const [focus, clearFocus] = useFocus("Attendance");
-  const [tab, setTab] = useState<Tab>("open");
+  const [tab, setTab] = usePersist<Tab>("icts:att:tab", "open");
   const [q, setQ] = useState("");
-  const [sel, setSel] = useState<string | null>(null);
+  // Kept for the session, so a shift opened from another workspace survives a remount.
+  const [sel, setSel] = usePersist<string | null>("icts:att:sel", null);
   const [run, setRun] = useState<{ run: ImportRun; fresh: number } | null>(null);
 
   const all = attendance(db);
@@ -133,8 +135,9 @@ export default function Attendance() {
   const current = (sel && all.find((r) => r.shift.id === sel)) || null;
   // Keep something selected: the first row of the current list.
   useEffect(() => {
-    if (!current && list.length) setSel(list[0].shift.id);
-  }, [current, list]);
+    // Not while a focus from another workspace is being applied: that picks the row.
+    if (!current && list.length && !focus) setSel(list[0].shift.id);
+  }, [current, list, focus]);
 
   const doImport = () => {
     const before = exceptions(getDb()).length;

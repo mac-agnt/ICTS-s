@@ -34,6 +34,7 @@ import IctsLogo from "../components/IctsLogo";
 import { setNavigator } from "../icts/nav";
 import { useRole } from "../icts/store";
 import IctsPage from "./pages/icts/IctsPage";
+import { DemoOverlay } from "./demo/DemoRunner";
 
 type Props = { v: any };
 
@@ -176,6 +177,7 @@ export default function AppShell({ v }: Props) {
         <div style={{"position":"absolute","left":"0","right":"0","bottom":"0","height":"64px","zIndex":"3","pointerEvents":"none","maskImage":"linear-gradient(0deg,#000 0%,transparent 100%)","WebkitMaskImage":"linear-gradient(0deg,#000 0%,transparent 100%)","background":"linear-gradient(0deg,var(--bg) 0%,rgba(0,0,0,0) 100%)","opacity":".85"}} />
         <div style={css(v.headerFieldStyle)} />
         <TopBar v={v} />
+        <DemoOverlay />
         <div data-scroll-main="1" style={{"flex":"1","minHeight":"0","overflowY":"auto","overflowX":"hidden","scrollbarWidth":"none"}}>
           {v.isChat && <Home v={v} />}
           {v.isBrief && <Brief v={v} />}

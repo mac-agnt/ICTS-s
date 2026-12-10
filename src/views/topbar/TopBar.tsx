@@ -3,6 +3,7 @@ import { css } from "../../runtime/template";
 import { Menu, Seg, type MenuItem } from "../../components/ui";
 import Island from "./Island";
 import TeamNow from "./TeamNow";
+import { DemoButton } from "../demo/DemoRunner";
 import "../../styles/topbar.css";
 
 type RailKid = { key: string; label: string; active: boolean; go: () => void };
@@ -178,6 +179,7 @@ export default function TopBar({ v }: { v: any }) {
           <Island v={v} />
         </div>
         <div className="tb-right">
+          <DemoButton />
           <button className="tb-search" onClick={v.openPalette} title={v.searchHint} aria-label={v.searchHint}>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" style={{ flex: "none" }} aria-hidden="true">
               <path d="m21 21-4.3-4.3 M17 11a6 6 0 1 1-12 0 6 6 0 0 1 12 0" />
